@@ -1,4 +1,4 @@
-import { GAME_CONFIG } from "./config";
+import { GAME_CONFIG } from "./config.js";
 
 export function createPresentation() {
   const particles = [];
@@ -15,6 +15,7 @@ export function createPresentation() {
 
   return {
     particles,
+    floatingTexts: [],
     shakeTimer: 0,
     shakeStrength: 0,
     zoomTimer: 0,
@@ -58,6 +59,48 @@ function addDust(presentation, x, y, amount = 7, color = "#d9d0bd") {
   }
 }
 
+function addFloatingText(presentation, x, y, text, color = "#ffffff", scale = 1) {
+  presentation.floatingTexts.push({
+    x,
+    y,
+    vy: -52,
+    text,
+    color,
+    scale,
+    life: 0.78,
+    maxLife: 0.78,
+  });
+}
+
+function spawnHitFeedback(presentation, target) {
+  const heavy = target.hitReactionTimer > 0.16 || target.lastHitCrit || target.lastHitFinisher;
+  triggerImpact(presentation, heavy);
+  addDust(
+    presentation,
+    target.x + target.width / 2,
+    target.y + target.height * 0.45,
+    heavy ? 9 : 5,
+    target.isBlocking ? "#89d4ff" : target.lastHitCrit ? "#ff6b6b" : "#fff0a6"
+  );
+
+  const dmg = target.damageNumber || 0;
+  if (dmg > 0) {
+    const cx = target.x + target.width / 2 + (Math.random() - 0.5) * 14;
+    const cy = target.y - 10;
+    if (target.lastHitKind === "block") {
+      addFloatingText(presentation, cx, cy, `BLOCK -${dmg}`, "#8deaff", 0.9);
+    } else if (target.lastHitFinisher) {
+      addFloatingText(presentation, cx, cy - 8, `FINISHER! -${dmg}`, "#ffd447", 1.25);
+      presentation.flashTimer = Math.max(presentation.flashTimer, 0.06);
+      presentation.flashColor = "#ffd447";
+    } else if (target.lastHitCrit) {
+      addFloatingText(presentation, cx, cy - 6, `CRIT! -${dmg}`, "#ff5e6c", 1.2);
+    } else {
+      addFloatingText(presentation, cx, cy, `-${dmg}`, "#ffffff", 1.0);
+    }
+  }
+}
+
 export function updatePresentation(
   presentation,
   player,
@@ -74,13 +117,11 @@ export function updatePresentation(
 
   // Impact reactions: detect the moment the impact timer is refreshed.
   if (player.impactTimer > presentation.previousPlayerImpact + 0.04) {
-    triggerImpact(presentation, player.hitReactionTimer > 0.12);
-    addDust(presentation, player.x + player.width / 2, player.y + player.height - 4, 5, "#fff0a6");
+    spawnHitFeedback(presentation, player);
   }
 
   if (bot.impactTimer > presentation.previousBotImpact + 0.04) {
-    triggerImpact(presentation, bot.hitReactionTimer > 0.12);
-    addDust(presentation, bot.x + bot.width / 2, bot.y + bot.height - 4, 5, "#fff0a6");
+    spawnHitFeedback(presentation, bot);
   }
 
   // Special abilities create a stronger camera response.
@@ -143,6 +184,13 @@ export function updatePresentation(
     return true;
   });
 
+  presentation.floatingTexts = (presentation.floatingTexts || []).filter((item) => {
+    item.life -= deltaTime;
+    item.y += item.vy * deltaTime;
+    item.vy *= Math.max(0, 1 - deltaTime * 3.5);
+    return item.life > 0;
+  });
+
   presentation.previousPlayerImpact = player.impactTimer;
   presentation.previousBotImpact = bot.impactTimer;
   presentation.previousPlayerSpecial = playerSpecial;
@@ -197,6 +245,21 @@ export function drawPresentationOverlay(ctx, presentation) {
       particle.size,
       particle.size
     );
+    ctx.restore();
+  }
+
+  // Floating damage numbers & critical/finisher callouts.
+  for (const item of presentation.floatingTexts || []) {
+    ctx.save();
+    const alpha = Math.max(0, Math.min(1, item.life / (item.maxLife * 0.45)));
+    ctx.globalAlpha = alpha;
+    ctx.font = `bold ${Math.round(14 * item.scale)}px monospace`;
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(10, 14, 22, 0.9)";
+    ctx.strokeText(item.text, item.x, item.y);
+    ctx.fillStyle = item.color;
+    ctx.fillText(item.text, item.x, item.y);
     ctx.restore();
   }
 

@@ -1,5 +1,5 @@
 
-import { GAME_CONFIG } from "./config";
+import { GAME_CONFIG } from "./config.js";
 
 
 export function createFighter(character, x, facing) {
@@ -35,9 +35,12 @@ export function createFighter(character, x, facing) {
 
     maxHp: character.hp,
     hp: character.hp,
+    displayHp: character.hp,
+    trailHp: character.hp,
 
     facing,
     onGround: true,
+    jumpKeyWasDown: false,
 
     // Combat state
     isBlocking: false,
@@ -46,7 +49,14 @@ export function createFighter(character, x, facing) {
     attackCooldown: 0,
     hasHit: false,
     specialCooldown: 0,
-previousU: false,
+
+    // Combo & score state
+    comboCount: 0,
+    comboTimer: 0,
+    comboMaxTimer: 1.6,
+    score: 0,
+    lastHitCrit: false,
+    lastHitFinisher: false,
 
 // Special ability timers
 rapidTimer: 0,
@@ -82,40 +92,55 @@ hitDirection: 1,
 
 
 
+function moveToward(current, target, maxDelta) {
+  if (Math.abs(target - current) <= maxDelta) return target;
+  return current + Math.sign(target - current) * maxDelta;
+}
+
 export function updatePlayer(player, input, deltaTime) {
   let direction = 0;
 
   if (input.isDown("left")) direction -= 1;
   if (input.isDown("right")) direction += 1;
 
+  const inHitStun = (player.hitReactionTimer || 0) > 0;
+  const speedMultiplier = player.speedBoostTimer > 0 ? 1.4 : 1;
+  const crouchMultiplier = player.isCrouching ? 0.55 : 1;
+  const attackMultiplier = player.attackTimer > 0 && player.onGround ? 0.25 : 1;
+  const targetVx = direction * player.speed * speedMultiplier * crouchMultiplier * attackMultiplier;
+
   if (player.dashTimer > 0) {
-    player.dashTimer = Math.max(
-      0,
-      player.dashTimer - deltaTime
-    );
-
+    player.dashTimer = Math.max(0, player.dashTimer - deltaTime);
     player.vx = player.facing * player.speed * 2.5;
+  } else if (inHitStun) {
+    const knockbackFriction = player.onGround ? 900 : 280;
+    player.vx = moveToward(player.vx, 0, knockbackFriction * deltaTime);
+  } else if (player.isBlocking && player.onGround) {
+    player.vx = moveToward(player.vx, 0, 2200 * deltaTime);
   } else {
-    const speedMultiplier =
-    player.speedBoostTimer > 0 ? 1.4 : 1;
-
-    player.vx = direction * player.speed * speedMultiplier;
+    const accel = player.onGround ? (direction !== 0 ? 2600 : 3200) : (direction !== 0 ? 1500 : 420);
+    player.vx = moveToward(player.vx, targetVx, accel * deltaTime);
   }
 
-  if (direction !== 0 && player.dashTimer <= 0) {
+  if (direction !== 0 && player.dashTimer <= 0 && !inHitStun && player.attackTimer <= 0) {
     player.facing = direction;
   }
-  player.isCrouching = input.isDown("crouch") && player.onGround;
+  player.isCrouching = input.isDown("crouch") && player.onGround && !player.isBlocking;
 
   const jumpPressed = input.isDown("jump");
+  const bufferedJump = typeof input.hasBuffered === "function" && input.hasBuffered("jump");
+  const wantsJump = (jumpPressed && !player.jumpKeyWasDown) || (bufferedJump && !player.jumpKeyWasDown);
 
   if (
-    jumpPressed &&
-    !player.jumpKeyWasDown &&
-    player.onGround
+    wantsJump &&
+    player.onGround &&
+    !inHitStun &&
+    !player.isBlocking
   ) {
     player.vy = -player.jumpForce;
     player.onGround = false;
+    player.isCrouching = false;
+    if (typeof input.consumeBuffered === "function") input.consumeBuffered("jump");
   }
 
   player.jumpKeyWasDown = jumpPressed;
@@ -222,10 +247,23 @@ export function updateBot(bot, target, deltaTime, pickup = null, weaponPickup = 
   const personalitySpeed = bot.id === "chhotu" ? 0.96 : bot.id === "golu" ? 0.74 : bot.id === "pappu" ? 0.9 : bot.id === "lamboo" ? 0.82 : 0.76;
   const speedMultiplier = bot.speedBoostTimer > 0 ? 1.4 : 1;
   const retreatMultiplier = !seekingPickup && hpRatio < 0.42 && bot.aiRepositionTimer > 0 ? 1.12 : 1;
+  bot.animTime = (bot.animTime || 0) + deltaTime;
+  bot.landingTimer = Math.max(0, (bot.landingTimer || 0) - deltaTime);
   bot.dashTimer = Math.max(0, (bot.dashTimer || 0) - deltaTime);
-  bot.vx = bot.dashTimer > 0
-    ? towardTarget * bot.speed * 2.15
-    : direction * bot.speed * personalitySpeed * speedMultiplier * retreatMultiplier * difficultyTuning.speed;
+  const inHitStun = (bot.hitReactionTimer || 0) > 0;
+  if (bot.dashTimer > 0) {
+    bot.vx = towardTarget * bot.speed * 2.15;
+  } else if (inHitStun) {
+    const knockbackFriction = bot.onGround ? 900 : 280;
+    bot.vx = moveToward(bot.vx, 0, knockbackFriction * deltaTime);
+  } else if (bot.isBlocking && bot.onGround) {
+    bot.vx = moveToward(bot.vx, 0, 2200 * deltaTime);
+  } else {
+    const attackMultiplier = bot.attackTimer > 0 && bot.onGround ? 0.25 : 1;
+    const targetVx = direction * bot.speed * personalitySpeed * speedMultiplier * retreatMultiplier * difficultyTuning.speed * attackMultiplier;
+    const accel = bot.onGround ? (direction !== 0 ? 2200 : 2800) : 1400;
+    bot.vx = moveToward(bot.vx, targetVx, accel * deltaTime);
+  }
 
   // Chhotu's dash is triggered on a cooldown, never by per-frame randomness.
   if (bot.id === "chhotu" && !seekingPickup && hpRatio > 0.28 && absoluteDistance > 155 && absoluteDistance < 285 && bot.onGround && bot.aiDashCooldown <= 0 && bot.aiDecisionTimer > 0.75) {
@@ -286,5 +324,32 @@ function applyPhysics(fighter, deltaTime) {
     if (wasAirborne) fighter.landingTimer = 0.16;
   } else {
     fighter.onGround = false;
+  }
+}
+
+export function resolveFighterCollisions(player, bot) {
+  if (!player || !bot) return;
+  const { ARENA } = GAME_CONFIG;
+
+  const verticalOverlap =
+    player.y < bot.y + bot.height - 6 &&
+    player.y + player.height - 6 > bot.y;
+  if (!verticalOverlap) return;
+
+  const playerCenter = player.x + player.width / 2;
+  const botCenter = bot.x + bot.width / 2;
+  const minSeparation = (player.width + bot.width) * 0.46;
+  const deltaX = playerCenter - botCenter;
+  const overlap = minSeparation - Math.abs(deltaX);
+
+  if (overlap > 0) {
+    const pushDir = deltaX >= 0 ? 1 : -1;
+    player.x += pushDir * (overlap * 0.5);
+    bot.x -= pushDir * (overlap * 0.5);
+  }
+
+  for (const fighter of [player, bot]) {
+    if (fighter.x < ARENA.LEFT) fighter.x = ARENA.LEFT;
+    if (fighter.x + fighter.width > ARENA.RIGHT) fighter.x = ARENA.RIGHT - fighter.width;
   }
 }

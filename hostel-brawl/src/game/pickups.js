@@ -1,5 +1,5 @@
 
-import { GAME_CONFIG } from "./config";
+import { GAME_CONFIG } from "./config.js";
 
 const PICKUP_TYPES = [
   { id: "energy", label: "ENERGY DRINK", color: "#36d1dc", symbol: "E" },

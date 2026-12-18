@@ -5,12 +5,12 @@ import { GAME_CONFIG } from "./config";
 import { CHARACTERS } from "./characters";
 import { InputController } from "./input";
 import { createPickupManager, updatePickups } from "./pickups";
-import { createFighter, updatePlayer, updateBot } from "./physics";
+import { createFighter, updatePlayer, updateBot, resolveFighterCollisions } from "./physics";
 import { renderGame } from "./renderer";
 import {
   beginCamera, createPresentation, drawPresentationOverlay, updatePresentation,
 } from "./presentation";
-import { unlockAudio, playSfx, startMusic } from "./audio";
+import { unlockAudio, playSfx, startMusic, stopMusic } from "./audio";
 import { createWeaponManager, updateWeapons, drawWeapons, getNearestGroundWeapon } from "./weapons";
 
 export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, onExit, difficulty = "medium" }) {
@@ -21,6 +21,8 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, on
   const restartRoundRef = useRef(() => {});
   const onExitRef = useRef(onExit);
   onExitRef.current = onExit;
+  const onMatchEndRef = useRef(onMatchEnd);
+  onMatchEndRef.current = onMatchEnd;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -39,7 +41,8 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, on
     let timeRemaining = ROUND_DURATION;
     let wardenTriggered = false, wardenActive = false, wardenX = -100, wardenTimer = 0;
     let wardenTriggerTime = 12 + Math.random() * 10;
-    let animationId, previousTime = 0;
+    let animationId, previousTime = 0, accumulator = 0;
+    const FIXED_DT = 1 / 60;
     let paused = false, pauseWasDown = false;
     const pickupManager = createPickupManager();
     const weaponManager = createWeaponManager();
@@ -71,15 +74,17 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, on
     function setPauseState(nextPaused) {
       paused = nextPaused;
       setIsPaused(nextPaused);
-      input.keys.clear();
+      input.clearAll();
       pauseWasDown = input.isDown("pause");
+      if (nextPaused) stopMusic();
+      else startMusic();
     }
 
     function resumeGame() {
       setPauseState(false);
     }
 
-    function resetRound() {
+    function resetRoundState(advanceRound = false) {
       Object.assign(player, createFighter(playerCharacter, 220, 1));
       Object.assign(bot, createFighter(botCharacter, 690, -1));
       roundOver = false;
@@ -102,13 +107,13 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, on
       previous.warden = false;
       previous.pickupMessage = "";
       previous.weaponMessage = "";
-      roundNumber++;
+      if (advanceRound) roundNumber++;
       setPauseState(false);
     }
 
     resumeRef.current = resumeGame;
     pauseRef.current = () => { if (!paused) setPauseState(true); };
-    restartRoundRef.current = resetRound;
+    restartRoundRef.current = () => resetRoundState(false);
 
     function detectSounds() {
       if (player.attackTimer > 0 && previous.playerAttack <= 0) {
@@ -154,33 +159,28 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, on
       previous.matchOver = matchOver;
     }
 
-    function gameLoop(currentTime) {
-      if (!previousTime) previousTime = currentTime;
-      const deltaTime = Math.min((currentTime - previousTime) / 1000, 0.032);
-      previousTime = currentTime;
-      const pauseDown = input.isDown("pause");
-      if (pauseDown && !pauseWasDown) setPauseState(!paused);
-      pauseWasDown = pauseDown;
-      if (paused && input.isDown("confirm")) resumeGame();
+    function stepSimulation(dt) {
+      input.update(dt);
 
-      if (!paused && !roundOver && !matchOver) {
+      if (!roundOver && !matchOver) {
         if (wardenActive) {
-          wardenTimer -= deltaTime;
-          wardenX += 260 * deltaTime;
+          wardenTimer -= dt;
+          wardenX += 260 * dt;
           if (wardenTimer <= 0) wardenActive = false;
         } else {
-          timeRemaining -= deltaTime;
+          timeRemaining = Math.max(0, timeRemaining - dt);
           if (!wardenTriggered && ROUND_DURATION - timeRemaining >= wardenTriggerTime) {
             wardenTriggered = true;
             wardenActive = true;
             wardenTimer = 3;
             wardenX = -100;
           } else {
-            updatePlayer(player, input, deltaTime);
-            updateBot(bot, player, deltaTime, pickupManager.active, getNearestGroundWeapon(weaponManager, bot), difficulty);
-            updateCombat(player, bot, input, deltaTime, weaponManager, difficulty);
-            updatePickups(pickupManager, player, bot, deltaTime);
-            updateWeapons(weaponManager, player, bot, deltaTime);
+            updatePlayer(player, input, dt);
+            updateBot(bot, player, dt, pickupManager.active, getNearestGroundWeapon(weaponManager, bot), difficulty);
+            resolveFighterCollisions(player, bot);
+            updateCombat(player, bot, input, dt, weaponManager, difficulty);
+            updatePickups(pickupManager, player, bot, dt);
+            updateWeapons(weaponManager, player, bot, dt);
           }
           if (player.hp <= 0 || bot.hp <= 0) {
             if (player.hp > 0) finishRound("PLAYER");
@@ -193,9 +193,29 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, on
             else finishRound("DRAW");
           }
         }
-      } else if (!paused && roundOver && !matchOver) {
-        roundOverElapsed += deltaTime;
-        if (roundOverElapsed >= 2.5) resetRound();
+      } else if (roundOver) {
+        roundOverElapsed += dt;
+        if (!matchOver && roundOverElapsed >= 2.5) {
+          resetRoundState(true);
+        }
+      }
+    }
+
+    function gameLoop(currentTime) {
+      if (!previousTime) previousTime = currentTime;
+      const frameDelta = Math.min((currentTime - previousTime) / 1000, 0.05);
+      previousTime = currentTime;
+      const pauseDown = input.isDown("pause");
+      if (pauseDown && !pauseWasDown) setPauseState(!paused);
+      pauseWasDown = pauseDown;
+      if (paused && input.isDown("confirm")) resumeGame();
+
+      if (!paused) {
+        accumulator += frameDelta;
+        while (accumulator >= FIXED_DT) {
+          stepSimulation(FIXED_DT);
+          accumulator -= FIXED_DT;
+        }
       }
 
       const renderStatus = {
@@ -203,17 +223,18 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, on
         roundWinner, timeRemaining, wardenActive, wardenX, paused,
       };
       detectSounds();
-      if (!paused) updatePresentation(presentation, player, bot, renderStatus, deltaTime);
+      if (!paused) updatePresentation(presentation, player, bot, renderStatus, frameDelta);
 
-      if (matchOver && !matchEndNotified) {
+      if (matchOver && !matchEndNotified && roundOverElapsed >= 1.8) {
         matchEndNotified = true;
-        if (onMatchEnd) {
-          onMatchEnd({
+        if (onMatchEndRef.current) {
+          onMatchEndRef.current({
             winnerSide: roundWinner,
             winner: roundWinner === "PLAYER" ? playerCharacter.name : botCharacter.name,
             playerName: playerCharacter.name,
             botName: botCharacter.name,
             playerWins, botWins,
+            score: player.score || 0,
           });
         }
       }
@@ -230,10 +251,11 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, on
     return () => {
       cancelAnimationFrame(animationId);
       input.destroy();
+      stopMusic();
       window.removeEventListener("keydown", handleAudioGesture);
       canvas.removeEventListener("pointerdown", handleAudioGesture);
     };
-  }, [characterId, botCharacterId, onMatchEnd, difficulty]);
+  }, [characterId, botCharacterId, difficulty]);
 
   return (
     <div className="game-canvas-wrap">

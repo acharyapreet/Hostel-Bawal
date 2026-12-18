@@ -1,4 +1,4 @@
-import { GAME_CONFIG } from "./config";
+import { GAME_CONFIG } from "./config.js";
 
 export const WEAPON_DATA = {
   kada: { name:"KADA", damage:1.18, range:64, cooldown:0.38, durability:10, color:"#d9e1ed", hitRadius:25, length:25, knockback:145 },

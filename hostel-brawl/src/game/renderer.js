@@ -728,22 +728,41 @@ function drawHealthBar(ctx, fighter, x, y, label) {
   const barWidth = 300;
   const barHeight = 20;
 
-  const percentage = Math.max(
-    0,
-    fighter.hp / fighter.maxHp
-  );
+  if (fighter.displayHp === undefined) fighter.displayHp = fighter.hp;
+  if (fighter.trailHp === undefined) fighter.trailHp = fighter.hp;
+  fighter.displayHp += (fighter.hp - fighter.displayHp) * 0.22;
+  fighter.trailHp += (fighter.hp - fighter.trailHp) * 0.07;
 
-  // Label
+  const percentage = Math.max(0, fighter.hp / fighter.maxHp);
+  const displayPct = Math.max(0, Math.min(1, fighter.displayHp / fighter.maxHp));
+  const trailPct = Math.max(displayPct, Math.min(1, fighter.trailHp / fighter.maxHp));
+  const lowHealth = percentage > 0 && percentage <= 0.25;
+  const pulse = lowHealth ? 0.5 + 0.5 * Math.sin((fighter.animTime || 0) * 12) : 0;
+
+  // Label & Score
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 15px monospace";
   ctx.fillText(label, x, y - 8);
+  if (fighter.score > 0) {
+    ctx.fillStyle = "#ffe29a";
+    ctx.font = "bold 12px monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`SCORE ${fighter.score}`, x + barWidth, y - 8);
+    ctx.textAlign = "left";
+  }
 
   // Background
-  ctx.fillStyle = "rgba(8, 13, 22, 0.82)";
+  ctx.fillStyle = "rgba(8, 13, 22, 0.85)";
   ctx.fillRect(x - 5, y - 5, barWidth + 10, barHeight + 10);
 
   ctx.fillStyle = "#3d2930";
   ctx.fillRect(x, y, barWidth, barHeight);
+
+  // Trailing damage bar
+  if (trailPct > displayPct) {
+    ctx.fillStyle = "#ffdf80";
+    ctx.fillRect(x, y, barWidth * trailPct, barHeight);
+  }
 
   // Health
   ctx.fillStyle =
@@ -753,29 +772,35 @@ function drawHealthBar(ctx, fighter, x, y, label) {
       ? "#f4b942"
       : "#e63946";
 
-  ctx.fillRect(
-    x,
-    y,
-    barWidth * percentage,
-    barHeight
-  );
+  ctx.fillRect(x, y, barWidth * displayPct, barHeight);
 
   ctx.fillStyle = "rgba(255,255,255,0.16)";
-  ctx.fillRect(x, y, barWidth * percentage, 4);
+  ctx.fillRect(x, y, barWidth * displayPct, 4);
 
-  // Border
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2;
+  // Border (pulses red on low health)
+  ctx.strokeStyle = lowHealth ? `rgba(255, 90, 95, ${0.55 + pulse * 0.45})` : "#ffffff";
+  ctx.lineWidth = lowHealth ? 2.5 : 2;
   ctx.strokeRect(x, y, barWidth, barHeight);
 
   // HP text
   ctx.fillStyle = "#ffffff";
-  ctx.font = "12px monospace";
+  ctx.font = "bold 12px monospace";
+  ctx.fillText(`${Math.ceil(fighter.hp)} / ${fighter.maxHp}`, x + 105, y + 15);
 
+  if (lowHealth) {
+    ctx.fillStyle = `rgba(255, 105, 105, ${0.7 + pulse * 0.3})`;
+    ctx.font = "bold 10px monospace";
+    ctx.fillText("LOW HP!", x + 6, y + 14);
+  }
+
+  // Special readiness indicator
+  const cd = fighter.specialCooldown || 0;
+  ctx.font = "bold 10px monospace";
+  ctx.fillStyle = cd <= 0 ? "#8deaff" : "#9ba7b8";
   ctx.fillText(
-    `${Math.ceil(fighter.hp)} / ${fighter.maxHp}`,
-    x + 105,
-    y + 15
+    cd <= 0 ? "SPECIAL READY [Q]" : `SPECIAL ${cd.toFixed(1)}s`,
+    x,
+    y + 34
   );
 }
 
@@ -812,8 +837,8 @@ if (pickupManager) {
   }
 }
 
-  drawHealthBar(ctx, player, 25, 55, "PLAYER");
-  drawHealthBar(ctx, bot, 635, 55, "AI BOT");
+  drawHealthBar(ctx, player, 25, 55, `YOU · ${player.name.toUpperCase()}`);
+  drawHealthBar(ctx, bot, 635, 55, `AI · ${bot.name.toUpperCase()}`);
 
   player.poseState = status.roundOver && status.roundWinner === "PLAYER" ? "victory" : status.roundOver && status.roundWinner === "AI BOT" ? "defeat" : "neutral";
   bot.poseState = status.roundOver && status.roundWinner === "AI BOT" ? "victory" : status.roundOver && status.roundWinner === "PLAYER" ? "defeat" : "neutral";
@@ -833,9 +858,16 @@ if (pickupManager) {
     ctx.font = "bold 20px monospace";
     ctx.textAlign = "center";
     ctx.fillText(
-      "ATTENTION! WARDEN IS COMING!",
+      "WARDEN PATROL! FREEZE!",
       WIDTH / 2,
-      220
+      215
+    );
+    ctx.font = "bold 13px monospace";
+    ctx.fillStyle = "#fff1c7";
+    ctx.fillText(
+      "HOLD STILL UNTIL THE WARDEN PASSES",
+      WIDTH / 2,
+      238
     );
   }
 
@@ -915,7 +947,21 @@ if (pickupManager) {
   for (const [fighter, hx, label] of [[player, 25, "P1"], [bot, 635, "AI"]]) {
     if (fighter.weaponId) {
       ctx.fillStyle = "#ffe29a"; ctx.font = "bold 11px monospace";
-      ctx.fillText(`${label} WEAPON: ${fighter.weaponId.toUpperCase()}  DUR ${fighter.weaponDurability}`, hx, 101);
+      ctx.fillText(`${label} WEAPON: ${fighter.weaponId.toUpperCase()}  DUR ${fighter.weaponDurability}`, hx, 108);
+    }
+    if ((fighter.comboCount || 0) >= 2 && (fighter.comboTimer || 0) > 0) {
+      const pct = Math.max(0, Math.min(1, fighter.comboTimer / (fighter.comboMaxTimer || 1.6)));
+      ctx.fillStyle = fighter.comboCount >= 3 ? "#ffd447" : "#8deaff";
+      ctx.font = "bold 18px monospace";
+      ctx.fillText(
+        fighter.comboCount >= 3 ? `${fighter.comboCount} HIT FINISHER!` : `${fighter.comboCount} HIT COMBO!`,
+        hx,
+        132
+      );
+      ctx.fillStyle = "rgba(255,255,255,0.2)";
+      ctx.fillRect(hx, 138, 120, 4);
+      ctx.fillStyle = fighter.comboCount >= 3 ? "#ffd447" : "#8deaff";
+      ctx.fillRect(hx, 138, 120 * pct, 4);
     }
   }
   ctx.textAlign = "left";
