@@ -59,6 +59,10 @@ function applyAttack(attacker, target) {
 }
 
 export function updateCombat(player, bot, input, deltaTime) {
+     // Stop combat if either fighter is knocked out.
+  if (player.hp <= 0 || bot.hp <= 0) {
+    return;
+  }
   // Update cooldowns and animation timers.
   for (const fighter of [player, bot]) {
     fighter.attackCooldown = Math.max(

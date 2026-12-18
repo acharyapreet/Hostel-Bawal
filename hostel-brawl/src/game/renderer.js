@@ -228,7 +228,8 @@ function drawHealthBar(ctx, fighter, x, y, label) {
   );
 }
 
-export function renderGame(ctx, player, bot) {
+
+export function renderGame(ctx, player, bot, status = {}) {
   const { WIDTH, HEIGHT } = GAME_CONFIG;
 
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -236,11 +237,11 @@ export function renderGame(ctx, player, bot) {
 
   drawBackground(ctx);
 
-  // IMPORTANT: Health bars must be drawn inside renderGame.
+  // Health bars
   drawHealthBar(ctx, player, 25, 55, "PLAYER");
   drawHealthBar(ctx, bot, 635, 55, "AI BOT");
 
-  // Draw fighters
+  // Fighters
   const fighters = [player, bot].sort(
     (a, b) => a.y - b.y
   );
@@ -249,13 +250,54 @@ export function renderGame(ctx, player, bot) {
     drawFighter(ctx, fighter);
   });
 
-  // Controls
+  // Round scoreboard
   ctx.fillStyle = "#ffffff";
-  ctx.font = "14px monospace";
+  ctx.font = "bold 16px monospace";
+  ctx.textAlign = "center";
 
   ctx.fillText(
-    "A / D: MOVE   W: JUMP   J: ATTACK   K: HEAVY   L: BLOCK",
-    20,
-    25
+    `ROUND ${status.roundNumber || 1}`,
+    WIDTH / 2,
+    155
   );
+
+  ctx.font = "bold 14px monospace";
+
+  ctx.fillText(
+    `PLAYER ${status.playerWins || 0}  -  ${status.botWins || 0} AI BOT`,
+    WIDTH / 2,
+    180
+  );
+
+  // Round / Match result overlay
+  if (status.roundOver) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 30px monospace";
+
+    ctx.fillText(
+      status.matchOver
+        ? `${status.roundWinner} WINS THE MATCH!`
+        : status.roundWinner === "DRAW"
+        ? "ROUND DRAW!"
+        : `${status.roundWinner} WINS THE ROUND!`,
+      WIDTH / 2,
+      HEIGHT / 2 - 10
+    );
+
+    ctx.font = "16px monospace";
+
+    ctx.fillText(
+      status.matchOver
+        ? "BEST OF 3 COMPLETE"
+        : "NEXT ROUND STARTING...",
+      WIDTH / 2,
+      HEIGHT / 2 + 30
+    );
+  }
+
+  ctx.textAlign = "left";
 }
+
