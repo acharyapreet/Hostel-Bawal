@@ -2,9 +2,9 @@ const CONTROLS = {
   left: ["a"], right: ["d"], jump: ["w"], crouch: ["s"],
   punchLight: ["u"], punchMedium: ["i"], punchHeavy: ["o"],
   kickLight: ["j"], kickMedium: ["k"], kickHeavy: ["l"],
-  special: ["q"], block: [" "], interact: ["e"], pause: ["escape"], confirm: ["enter"],
+  special: ["q"], block: [" "], pause: ["escape"], confirm: ["enter"],
   // Compatibility aliases for existing movement / UI code.
-  attack: ["u", "i", "o"], throw: ["e"],
+  attack: ["u", "i", "o"],
 };
 
 export class InputController {

@@ -9,7 +9,7 @@ export const WEAPON_DATA = {
 };
 const WEAPON_IDS = Object.keys(WEAPON_DATA);
 export function createWeaponManager() {
-  return { active:null, dropped:[], spawnTimer:3.5, message:"", messageTimer:0, projectiles:[], nextId:1, interactRequested:false };
+  return { active:null, dropped:[], spawnTimer:3.5, message:"", messageTimer:0, projectiles:[], nextId:1 };
 }
 function spawnWeapon(manager) {
   const id = WEAPON_IDS[Math.floor(Math.random()*WEAPON_IDS.length)];
@@ -63,27 +63,29 @@ export function updateWeapons(manager, player, bot, deltaTime) {
 
   const groundItems=[manager.active,...(manager.dropped||[])].filter(Boolean);
   for (const item of groundItems) item.bob=(item.bob||0)+deltaTime*4;
-  const canPickup=(f,item)=>!f.weaponId && f.onGround && Math.abs(f.x+f.width/2-item.x)<48;
-  if (manager.interactRequested && !player.weaponId) {
-    const candidate=groundItems
-      .map(item=>({item,distance:Math.abs(player.x+player.width/2-item.x)}))
-      .filter(entry=>entry.distance<48)
-      .sort((a,b)=>a.distance-b.distance)[0]?.item;
-    if(candidate && canPickup(player,candidate)) {
-      giveWeapon(player,candidate.id,manager,candidate.durability);
-      removeGroundWeapon(manager,candidate);
-      manager.spawnTimer=Math.max(manager.spawnTimer,5);
+
+  // Automatic proximity pickup: for each ground weapon, choose the closest
+  // eligible fighter. Removing the item immediately makes pickup exclusive,
+  // even when both fighters enter the radius during the same update.
+  const pickupRadius = 48;
+  const fighters = [player, bot].filter(Boolean);
+  for (const item of groundItems) {
+    const candidates = fighters
+      .filter((fighter) => !fighter.weaponId && fighter.onGround)
+      .map((fighter) => ({
+        fighter,
+        distance: Math.abs(fighter.x + fighter.width / 2 - item.x),
+      }))
+      .filter((entry) => entry.distance <= pickupRadius)
+      .sort((a, b) => a.distance - b.distance);
+
+    const winner = candidates[0]?.fighter;
+    if (!winner) continue;
+    if (giveWeapon(winner, item.id, manager, item.durability)) {
+      removeGroundWeapon(manager, item);
+      manager.spawnTimer = Math.max(manager.spawnTimer, 5);
     }
   }
-  if (!bot.weaponId && bot.aiSeekingWeapon) {
-    const candidate=getNearestGroundWeapon(manager,bot);
-    if(candidate && canPickup(bot,candidate)) {
-      giveWeapon(bot,candidate.id,manager,candidate.durability);
-      removeGroundWeapon(manager,candidate);
-      manager.spawnTimer=Math.max(manager.spawnTimer,5);
-    }
-  }
-  manager.interactRequested=false;
 
   for(let i=manager.projectiles.length-1;i>=0;i--){
     const p=manager.projectiles[i];
@@ -221,10 +223,6 @@ export function drawWeapons(ctx,manager,player,bot) {
     ctx.save();ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();ctx.ellipse(w.x,GAME_CONFIG.ARENA.GROUND_Y-3,18,5,0,0,Math.PI*2);ctx.fill();ctx.restore();
     drawWeaponShape(ctx,w.id,w.x,w.y-16+bob,-.12,.92);
     ctx.fillStyle="#fff4c2";ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillText(WEAPON_DATA[w.id].name,w.x,w.y-48+bob);
-  }
-  const nearest=getNearestGroundWeapon(manager,player);
-  if(nearest&&!player.weaponId&&Math.abs(player.x+player.width/2-nearest.x)<50){
-    ctx.fillStyle="#fff";ctx.font="bold 14px monospace";ctx.textAlign="center";ctx.fillText("PRESS E TO PICK UP",player.x+player.width/2,GAME_CONFIG.ARENA.GROUND_Y-88);
   }
   ctx.textAlign="left";
   for(const f of [player,bot]){

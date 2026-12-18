@@ -239,7 +239,7 @@ export default function App() {
             <article className="guide-card"><span className="guide-icon">✊</span><h3>Punches</h3><p><kbd>U</kbd> Light · <kbd>I</kbd> Medium</p><p><kbd>O</kbd> Heavy Punch</p></article>
             <article className="guide-card"><span className="guide-icon">🦵</span><h3>Kicks</h3><p><kbd>J</kbd> Light · <kbd>K</kbd> Medium</p><p><kbd>L</kbd> Heavy Kick</p></article>
             <article className="guide-card"><span className="guide-icon">🛡</span><h3>Defense & special</h3><p><kbd>Space</kbd> Block · <kbd>Q</kbd> Special ability</p><p><kbd>Esc</kbd> Pause · <kbd>Enter</kbd> Confirm / Resume</p></article>
-            <article className="guide-card"><span className="guide-icon">🩴</span><h3>Weapons & pickups</h3><p><kbd>E</kbd> Pick up a nearby weapon</p><p>Use your attack buttons to swing an equipped weapon. Chappal can be thrown with a heavy punch.</p></article>
+            <article className="guide-card"><span className="guide-icon">🩴</span><h3>Weapons & pickups</h3><p>Walk close to a weapon to pick it up automatically.</p><p>Use your attack buttons to swing an equipped weapon. Chappal can be thrown with a heavy punch.</p></article>
           </div>
           <div className="guide-tip"><strong>Match rules</strong><p>First to win 2 rounds wins the match. Each round lasts 90 seconds. Watch out for the Warden!</p></div>
           <button className="secondary-button back-button" onClick={backToMenu}>← BACK TO MENU</button>
@@ -328,7 +328,7 @@ export default function App() {
               <GameCanvas key={gameKey} characterId={selected} botCharacterId={opponentId} onMatchEnd={handleMatchEnd} onExit={backToMenu} difficulty={difficulty} />
 
             </div>
-            <div className="controls"><span><kbd>A</kbd>/<kbd>D</kbd> Move</span><span><kbd>W</kbd> Jump</span><span><kbd>S</kbd> Crouch</span><span><kbd>U</kbd>/<kbd>I</kbd>/<kbd>O</kbd> Punch</span><span><kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> Kick</span><span><kbd>Q</kbd> Special</span><span><kbd>Space</kbd> Block</span><span><kbd>E</kbd> Pick up</span><span><kbd>Esc</kbd> Pause</span><span><kbd>Enter</kbd> Resume</span></div>
+            <div className="controls"><span><kbd>A</kbd>/<kbd>D</kbd> Move</span><span><kbd>W</kbd> Jump</span><span><kbd>S</kbd> Crouch</span><span><kbd>U</kbd>/<kbd>I</kbd>/<kbd>O</kbd> Punch</span><span><kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> Kick</span><span><kbd>Q</kbd> Special</span><span><kbd>Space</kbd> Block</span><span>Walk near a weapon to auto-pick it up</span><span><kbd>Esc</kbd> Pause</span><span><kbd>Enter</kbd> Resume</span></div>
           </section>
         </>
       )}

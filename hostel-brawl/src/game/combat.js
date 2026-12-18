@@ -157,11 +157,8 @@ export function updateCombat(player, bot, input, deltaTime, weaponManager = null
     player.previousButtons[type] = pressed;
   }
   const specialPressed = input.isDown("special") && !player.previousSpecial;
-  const pickupPressed = input.isDown("interact") && !player.previousInteract;
   if (specialPressed) activateSpecial(player, bot);
-  if (pickupPressed && weaponManager) weaponManager.interactRequested = true;
   player.previousSpecial = input.isDown("special");
-  player.previousInteract = input.isDown("interact");
 
   const distance = Math.abs(player.x + player.width / 2 - (bot.x + bot.width / 2));
   bot.blockReactionCooldown = Math.max(0, (bot.blockReactionCooldown ?? 0) - deltaTime);
