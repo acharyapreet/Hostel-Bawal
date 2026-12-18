@@ -94,115 +94,295 @@ function drawBackground(ctx) {
   }
 }
 
+
+
 function drawFighter(ctx, fighter) {
   const {
-    x,
-    y,
-    width,
-    height,
-    color,
-    facing,
-    name
+    x, y, width, height, color, facing, name, id,
   } = fighter;
 
-  // Shadow
-  ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
-  ctx.fillRect(x + 2, y + height - 2, width + 5, 7);
+  // Character-specific proportions
+  const styles = {
+    golu: {
+      visualHeight: 64,
+      bodyWidth: 54,
+      bodyHeight: 32,
+      bodyTop: -43,
+      headWidth: 29,
+      headHeight: 23,
+      headTop: -65,
+      headColor: "#e8b58b",
+      legWidth: 17,
+      legHeight: 18,
+      armLength: 13,
+      accessory: "moustache",
+    },
+
+    lamboo: {
+      visualHeight: 82,
+      bodyWidth: 29,
+      bodyHeight: 39,
+      bodyTop: -58,
+      headWidth: 23,
+      headHeight: 22,
+      headTop: -80,
+      headColor: "#e8b58b",
+      legWidth: 9,
+      legHeight: 23,
+      armLength: 17,
+      accessory: "none",
+    },
+
+    chhotu: {
+      visualHeight: 49,
+      bodyWidth: 32,
+      bodyHeight: 22,
+      bodyTop: -34,
+      headWidth: 25,
+      headHeight: 19,
+      headTop: -52,
+      headColor: "#e8b58b",
+      legWidth: 11,
+      legHeight: 13,
+      armLength: 11,
+      accessory: "glasses",
+    },
+
+    pappu: {
+      visualHeight: 64,
+      bodyWidth: 34,
+      bodyHeight: 29,
+      bodyTop: -46,
+      headWidth: 25,
+      headHeight: 22,
+      headTop: -67,
+      headColor: "#e8b58b",
+      legWidth: 11,
+      legHeight: 18,
+      armLength: 13,
+      accessory: "spikes",
+    },
+
+    bunty: {
+      visualHeight: 64,
+      bodyWidth: 34,
+      bodyHeight: 29,
+      bodyTop: -46,
+      headWidth: 25,
+      headHeight: 22,
+      headTop: -67,
+      headColor: "#e8b58b",
+      legWidth: 11,
+      legHeight: 18,
+      armLength: 13,
+      accessory: "glasses",
+    },
+  };
+
+  const style = styles[id] || styles.bunty;
+
+  const moving = Math.abs(fighter.vx) > 5;
+  const attacking = fighter.attackTimer > 0;
+  const blocking = fighter.isBlocking;
+  const jumping = !fighter.onGround;
+
+  const walkFrame = moving
+    ? Math.floor(Date.now() / 110) % 2
+    : 0;
+
+  const bob = moving && !jumping
+    ? (walkFrame === 0 ? 1 : -1)
+    : Math.sin(Date.now() / 350) * 1.2;
+
+  // Shadow remains aligned with the actual fighter position
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.fillRect(x - 5, y + height - 2, width + 10, 7);
+
+  ctx.save();
+
+  // Character is drawn relative to its feet
+  ctx.translate(x + width / 2, y + height + bob);
+  ctx.scale(facing || 1, 1);
+
+  const halfBody = style.bodyWidth / 2;
+  const bodyX = -halfBody;
+  const bodyY = style.bodyTop;
+  const headX = -style.headWidth / 2;
+  const headY = style.headTop;
+
+  const legOffset = moving && walkFrame === 1 ? 4 : 0;
 
   // Legs
   ctx.fillStyle = "#252a34";
-  ctx.fillRect(x + 5, y + 46, 12, 18);
-  ctx.fillRect(x + 25, y + 46, 12, 18);
+
+  ctx.fillRect(
+    -style.legWidth - 2,
+    -style.legHeight + legOffset,
+    style.legWidth,
+    style.legHeight
+  );
+
+  ctx.fillRect(
+    2,
+    -style.legHeight - legOffset,
+    style.legWidth,
+    style.legHeight
+  );
 
   // Shoes
   ctx.fillStyle = "#111820";
-  ctx.fillRect(x + 2, y + 59, 17, 5);
-  ctx.fillRect(x + 23, y + 59, 17, 5);
+  ctx.fillRect(-style.legWidth - 5, -4 + legOffset, style.legWidth + 5, 5);
+  ctx.fillRect(0, -4 - legOffset, style.legWidth + 5, 5);
 
   // Body
-  ctx.fillStyle =
-    fighter.hitFlash > 0 ? "#ffffff" : color;
+  ctx.fillStyle = fighter.hitFlash > 0 ? "#ffffff" : color;
 
-  ctx.fillRect(x + 3, y + 20, width - 6, 29);
+  if (id === "golu") {
+    // Broad shoulders + round belly
+    ctx.fillRect(bodyX - 3, bodyY, style.bodyWidth + 6, 12);
 
-  // Arms
-  ctx.fillStyle = "#e8b58b";
-  ctx.fillRect(x - 3, y + 24, 8, 22);
-  ctx.fillRect(x + width - 5, y + 24, 8, 22);
-
-  // Head
-  ctx.fillStyle = "#e8b58b";
-  ctx.fillRect(x + 8, y, 26, 24);
-
-  // Hair
-  ctx.fillStyle = "#25212a";
-  ctx.fillRect(x + 7, y - 3, 28, 8);
-
-  // Eye
-  ctx.fillStyle = "#171717";
-
-  const eyeX = facing === 1 ? x + 27 : x + 12;
-
-  ctx.fillRect(eyeX, y + 10, 4, 4);
-
-  // Fighter name
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 12px monospace";
-  ctx.textAlign = "center";
-
-  ctx.fillText(name, x + width / 2, y - 12);
-
-  ctx.textAlign = "left";
-
-  // Blocking indicator
-  if (fighter.isBlocking) {
-    ctx.strokeStyle = "#66d9ef";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(
-      x - 5,
-      y - 5,
-      width + 10,
-      height + 8
+    ctx.beginPath();
+    ctx.ellipse(
+      0,
+      bodyY + 21,
+      style.bodyWidth / 2,
+      17,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  } else {
+    ctx.fillRect(
+      bodyX,
+      bodyY,
+      style.bodyWidth,
+      style.bodyHeight
     );
   }
 
+  // Shirt detail
+  ctx.fillStyle = "rgba(255,255,255,0.2)";
+  ctx.fillRect(bodyX + 5, bodyY + 5, 5, style.bodyHeight - 10);
+
+  // Belt
+  ctx.fillStyle = "#292929";
+  ctx.fillRect(bodyX, bodyY + style.bodyHeight - 4, style.bodyWidth, 4);
+
+  // Arms
+  ctx.fillStyle = "#e8b58b";
+
+  if (blocking) {
+    ctx.fillRect(halfBody - 8, bodyY - 4, 9, 22);
+    ctx.fillRect(-halfBody + 1, bodyY - 4, 9, 22);
+  } else if (attacking) {
+    // Lamboo gets a visibly longer punch
+    const punchLength = id === "lamboo"
+      ? fighter.attackType === "heavy" ? 43 : 34
+      : fighter.attackType === "heavy" ? 29 : 20;
+
+    ctx.fillRect(
+      halfBody - 5,
+      bodyY + 4,
+      punchLength,
+      9
+    );
+
+    // Fist
+    ctx.fillStyle = "#f1c49b";
+    ctx.fillRect(
+      halfBody - 5 + punchLength - 2,
+      bodyY + 3,
+      9,
+      11
+    );
+  } else {
+    ctx.fillRect(-halfBody - 5, bodyY + 5, 8, 18);
+    ctx.fillRect(halfBody - 3, bodyY + 5, 8, 18);
+  }
+
+  // Head
+  ctx.fillStyle = style.headColor;
+  ctx.fillRect(headX, headY, style.headWidth, style.headHeight);
+
+  // Hair
+  ctx.fillStyle = id === "golu" || id === "bunty"
+    ? "#30221b"
+    : "#171717";
+
+  ctx.fillRect(headX - 1, headY, style.headWidth + 2, 6);
+
+  // Character accessories
+  if (style.accessory === "moustache") {
+    ctx.fillStyle = "#30221b";
+    ctx.fillRect(-8, headY + 14, 8, 4);
+    ctx.fillRect(0, headY + 14, 8, 4);
+  }
+
+  if (style.accessory === "glasses") {
+    ctx.strokeStyle = "#171717";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-10, headY + 8, 8, 7);
+    ctx.strokeRect(2, headY + 8, 8, 7);
+
+    ctx.beginPath();
+    ctx.moveTo(-2, headY + 11);
+    ctx.lineTo(2, headY + 11);
+    ctx.stroke();
+  }
+
+  if (style.accessory === "spikes") {
+    ctx.fillStyle = "#171717";
+    ctx.fillRect(-10, headY - 4, 5, 7);
+    ctx.fillRect(-2, headY - 7, 5, 10);
+    ctx.fillRect(7, headY - 4, 5, 7);
+  }
+
+  // Eye
+  ctx.fillStyle = "#171717";
+  ctx.fillRect(7, headY + 9, 3, 4);
+
+  ctx.restore();
+
+  // Name
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 12px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(name, x + width / 2, y - 12);
+  ctx.textAlign = "left";
+
+  // Blocking effect
+  if (blocking) {
+    ctx.strokeStyle = "#66d9ef";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x - 5, y - 5, width + 10, height + 8);
+  }
+
   // Attack indicator
-  if (fighter.attackTimer > 0) {
-    ctx.fillStyle =
-      fighter.attackType === "heavy"
-        ? "#ffcc33"
-        : "#ffffff";
+  if (attacking) {
+    ctx.fillStyle = fighter.attackType === "heavy"
+      ? "#ffcc33"
+      : "#ffffff";
 
-    const attackX =
-      facing === 1 ? x + width : x - 18;
-
+    const attackX = facing === 1 ? x + width : x - 18;
     ctx.fillRect(attackX, y + 25, 18, 12);
   }
-  // Special ability visual effects
 
-// Professor Bunty shield
-if (fighter.shieldTimer > 0) {
-  ctx.strokeStyle = "#66d9ef";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(
-    fighter.x - 9,
-    fighter.y - 9,
-    fighter.width + 18,
-    fighter.height + 18
-  );
+  // Bunty shield
+  if (fighter.shieldTimer > 0) {
+    ctx.strokeStyle = "#66d9ef";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x - 9, y - 9, width + 18, height + 18);
+  }
+
+  // Pappu rapid mode
+  if (fighter.rapidTimer > 0) {
+    ctx.fillStyle = "#ffcc33";
+    ctx.fillRect(x + 10, y - 8, 22, 5);
+  }
 }
 
-// Patakha Pappu rapid mode
-if (fighter.rapidTimer > 0) {
-  ctx.fillStyle = "#ffcc33";
-  ctx.fillRect(
-    fighter.x + 10,
-    fighter.y - 8,
-    22,
-    5
-  );
-}
-}
+
 
 
 function drawWarden(ctx, x, groundY) {

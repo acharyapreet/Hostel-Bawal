@@ -54,8 +54,13 @@ function applyAttack(attacker, target) {
     return;
   }
 
-  const range =
-    attacker.attackType === "heavy" ? 105 : 75;
+  let range =
+  attacker.attackType === "heavy" ? 105 : 75;
+
+// Lamboo has longer normal and heavy attack reach
+if (attacker.id === "lamboo") {
+  range = attacker.attackType === "heavy" ? 145 : 115;
+}
 
   if (!isTargetInRange(attacker, target, range)) {
     return;

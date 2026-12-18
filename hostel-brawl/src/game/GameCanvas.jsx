@@ -17,7 +17,7 @@ import {
 
 import { renderGame } from "./renderer";
 
-export default function GameCanvas({ characterId }) {
+export default function GameCanvas({ characterId, onMatchEnd }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -45,6 +45,9 @@ export default function GameCanvas({ characterId }) {
     let roundWinner = "";
     let roundOverElapsed = 0;
 
+    // Prevent repeated match-end notifications
+    let matchEndNotified = false;
+
     // Round timer
     const ROUND_DURATION = 90;
     let timeRemaining = ROUND_DURATION;
@@ -59,6 +62,7 @@ export default function GameCanvas({ characterId }) {
 
     let animationId;
     let previousTime = 0;
+
     const pickupManager = createPickupManager();
 
     function finishRound(winner) {
@@ -100,11 +104,12 @@ export default function GameCanvas({ characterId }) {
 
       wardenTriggerTime = 12 + Math.random() * 10;
 
-      // Reset pickups for the new round
-Object.assign(
-  pickupManager,
-  createPickupManager()
-);
+      // Reset pickups
+      Object.assign(
+        pickupManager,
+        createPickupManager()
+      );
+
       roundNumber++;
     }
 
@@ -122,7 +127,6 @@ Object.assign(
 
       if (!roundOver && !matchOver) {
         if (wardenActive) {
-          // Freeze both fighters while warden is present.
           wardenTimer -= deltaTime;
           wardenX += 260 * deltaTime;
 
@@ -133,7 +137,7 @@ Object.assign(
           // Round timer
           timeRemaining -= deltaTime;
 
-          // Trigger warden once per round
+          // Trigger Warden once per round
           if (
             !wardenTriggered &&
             ROUND_DURATION - timeRemaining >= wardenTriggerTime
@@ -146,12 +150,13 @@ Object.assign(
             updatePlayer(player, input, deltaTime);
             updateBot(bot, player, deltaTime);
             updateCombat(player, bot, input, deltaTime);
+
             updatePickups(
-  pickupManager,
-  player,
-  bot,
-  deltaTime
-);
+              pickupManager,
+              player,
+              bot,
+              deltaTime
+            );
           }
 
           // Knockout check
@@ -184,23 +189,42 @@ Object.assign(
         }
       }
 
+      // Notify App when the match finishes
+      if (matchOver && !matchEndNotified) {
+        matchEndNotified = true;
+
+        if (onMatchEnd) {
+          onMatchEnd({
+            winnerSide: roundWinner,
+            winner:
+              roundWinner === "PLAYER"
+                ? playerCharacter.name
+                : botCharacter.name,
+            playerName: playerCharacter.name,
+            botName: botCharacter.name,
+            playerWins,
+            botWins,
+          });
+        }
+      }
+
       renderGame(
-  ctx,
-  player,
-  bot,
-  {
-    playerWins,
-    botWins,
-    roundNumber,
-    roundOver,
-    matchOver,
-    roundWinner,
-    timeRemaining,
-    wardenActive,
-    wardenX,
-  },
-  pickupManager
-);
+        ctx,
+        player,
+        bot,
+        {
+          playerWins,
+          botWins,
+          roundNumber,
+          roundOver,
+          matchOver,
+          roundWinner,
+          timeRemaining,
+          wardenActive,
+          wardenX,
+        },
+        pickupManager
+      );
 
       animationId = requestAnimationFrame(gameLoop);
     }
@@ -211,7 +235,7 @@ Object.assign(
       cancelAnimationFrame(animationId);
       input.destroy();
     };
-  }, [characterId]);
+  }, [characterId, onMatchEnd]);
 
   return (
     <canvas
