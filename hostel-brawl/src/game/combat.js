@@ -6,7 +6,14 @@ function startAttack(fighter, type) {
 
   fighter.attackType = type;
   fighter.attackTimer = type === "heavy" ? 0.32 : 0.18;
-  fighter.attackCooldown = type === "heavy" ? 0.9 : 0.45;
+
+  const cooldown = type === "heavy" ? 0.9 : 0.45;
+
+  fighter.attackCooldown =
+    fighter.rapidTimer > 0 && type === "normal"
+      ? cooldown * 0.45
+      : cooldown;
+
   fighter.hasHit = false;
 }
 
@@ -29,12 +36,26 @@ function isTargetInRange(attacker, target, range) {
   );
 }
 
+function applyDamage(attacker, target, damage) {
+  if (target.isBlocking) {
+    damage *= 0.3;
+  }
+
+  if (target.shieldTimer > 0) {
+    damage *= 0.2;
+  }
+
+  target.hp = Math.max(0, target.hp - damage);
+  target.hitFlash = 0.15;
+}
+
 function applyAttack(attacker, target) {
   if (attacker.attackTimer <= 0 || attacker.hasHit) {
     return;
   }
 
-  const range = attacker.attackType === "heavy" ? 105 : 75;
+  const range =
+    attacker.attackType === "heavy" ? 105 : 75;
 
   if (!isTargetInRange(attacker, target, range)) {
     return;
@@ -45,25 +66,84 @@ function applyAttack(attacker, target) {
       ? 15 + attacker.strength * 0.55
       : 8 + attacker.strength * 0.35;
 
-  // Blocking reduces incoming damage.
-  if (target.isBlocking) {
-    damage *= 0.3;
+  if (attacker.rapidTimer > 0) {
+    damage *= 1.25;
   }
 
-  target.hp = Math.max(0, target.hp - damage);
-
+  applyDamage(attacker, target, damage);
   attacker.hasHit = true;
+}
 
-  // Small hit reaction.
-  target.hitFlash = 0.15;
+function activateSpecial(player, bot) {
+  if (player.specialCooldown > 0 || player.isBlocking) {
+    return;
+  }
+
+  const distance = Math.abs(
+    player.x + player.width / 2 -
+    (bot.x + bot.width / 2)
+  );
+
+  const verticalDistance = Math.abs(
+    player.y - bot.y
+  );
+
+  switch (player.id) {
+    case "golu": {
+      // Ground Stomp
+      if (distance <= 170 && verticalDistance < 100) {
+        applyDamage(player, bot, 22);
+        bot.vx = player.facing * 220;
+      }
+
+      break;
+    }
+
+    case "lamboo": {
+      // Long Slap
+      if (isTargetInRange(player, bot, 180)) {
+        applyDamage(player, bot, 20);
+      }
+
+      break;
+    }
+
+    case "chhotu": {
+      // Quick Dash
+      player.dashTimer = 0.25;
+
+      if (distance <= 145 && verticalDistance < 60) {
+        applyDamage(player, bot, 16);
+      }
+
+      break;
+    }
+
+    case "pappu": {
+      // Rapid Fire
+      player.rapidTimer = 3;
+      break;
+    }
+
+    case "bunty": {
+      // Defence Shield
+      player.shieldTimer = 3;
+      break;
+    }
+
+    default:
+      break;
+  }
+
+  player.specialCooldown = 6;
 }
 
 export function updateCombat(player, bot, input, deltaTime) {
-     // Stop combat if either fighter is knocked out.
   if (player.hp <= 0 || bot.hp <= 0) {
     return;
   }
-  // Update cooldowns and animation timers.
+
+  // Update timers
   for (const fighter of [player, bot]) {
     fighter.attackCooldown = Math.max(
       0,
@@ -80,13 +160,28 @@ export function updateCombat(player, bot, input, deltaTime) {
       fighter.hitFlash - deltaTime
     );
 
+    fighter.specialCooldown = Math.max(
+      0,
+      fighter.specialCooldown - deltaTime
+    );
+
+    fighter.rapidTimer = Math.max(
+      0,
+      fighter.rapidTimer - deltaTime
+    );
+
+    fighter.shieldTimer = Math.max(
+      0,
+      fighter.shieldTimer - deltaTime
+    );
+
     if (fighter.attackTimer === 0) {
       fighter.attackType = null;
       fighter.hasHit = false;
     }
   }
 
-  // Human player controls.
+  // Player controls
   player.isBlocking = input.isDown("l");
 
   const normalPressed =
@@ -94,6 +189,9 @@ export function updateCombat(player, bot, input, deltaTime) {
 
   const heavyPressed =
     input.isDown("k") && !player.previousK;
+
+  const specialPressed =
+    input.isDown("u") && !player.previousU;
 
   if (normalPressed) {
     startAttack(player, "normal");
@@ -103,12 +201,17 @@ export function updateCombat(player, bot, input, deltaTime) {
     startAttack(player, "heavy");
   }
 
+  if (specialPressed) {
+    activateSpecial(player, bot);
+  }
+
   player.previousJ = input.isDown("j");
   player.previousK = input.isDown("k");
+  player.previousU = input.isDown("u");
 
-  // AI opponent behaviour.
+  // AI behaviour
   const distance = Math.abs(
-    (player.x + player.width / 2) -
+    player.x + player.width / 2 -
     (bot.x + bot.width / 2)
   );
 
@@ -122,7 +225,6 @@ export function updateCombat(player, bot, input, deltaTime) {
     bot.blockTimer - deltaTime
   );
 
-  // Occasionally block an incoming attack.
   if (
     player.attackTimer > 0 &&
     distance < 130 &&
@@ -136,17 +238,19 @@ export function updateCombat(player, bot, input, deltaTime) {
 
   bot.isBlocking = bot.blockTimer > 0;
 
-  // Attack when close enough.
   if (
     distance < 95 &&
     bot.attackCooldown <= 0 &&
     !bot.isBlocking
   ) {
-    const type = Math.random() < 0.25 ? "heavy" : "normal";
+    const type = Math.random() < 0.25
+      ? "heavy"
+      : "normal";
+
     startAttack(bot, type);
   }
 
-  // Resolve attacks.
+  // Resolve attacks
   applyAttack(player, bot);
   applyAttack(bot, player);
 }

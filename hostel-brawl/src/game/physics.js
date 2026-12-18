@@ -35,6 +35,13 @@ export function createFighter(character, x, facing) {
     attackTimer: 0,
     attackCooldown: 0,
     hasHit: false,
+    specialCooldown: 0,
+previousU: false,
+
+// Special ability timers
+rapidTimer: 0,
+shieldTimer: 0,
+dashTimer: 0,
 
     // Input state
     previousJ: false,
@@ -50,15 +57,25 @@ export function createFighter(character, x, facing) {
 }
 
 
+
 export function updatePlayer(player, input, deltaTime) {
   let direction = 0;
 
   if (input.isDown("a")) direction -= 1;
   if (input.isDown("d")) direction += 1;
 
-  player.vx = direction * player.speed;
+  if (player.dashTimer > 0) {
+    player.dashTimer = Math.max(
+      0,
+      player.dashTimer - deltaTime
+    );
 
-  if (direction !== 0) {
+    player.vx = player.facing * player.speed * 2.5;
+  } else {
+    player.vx = direction * player.speed;
+  }
+
+  if (direction !== 0 && player.dashTimer <= 0) {
     player.facing = direction;
   }
 
@@ -77,6 +94,7 @@ export function updatePlayer(player, input, deltaTime) {
 
   applyPhysics(player, deltaTime);
 }
+
 
 export function updateBot(bot, target, deltaTime) {
   const distance = target.x - bot.x;

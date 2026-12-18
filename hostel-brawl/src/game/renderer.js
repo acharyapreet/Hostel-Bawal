@@ -177,6 +177,30 @@ function drawFighter(ctx, fighter) {
 
     ctx.fillRect(attackX, y + 25, 18, 12);
   }
+  // Special ability visual effects
+
+// Professor Bunty shield
+if (fighter.shieldTimer > 0) {
+  ctx.strokeStyle = "#66d9ef";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(
+    fighter.x - 9,
+    fighter.y - 9,
+    fighter.width + 18,
+    fighter.height + 18
+  );
+}
+
+// Patakha Pappu rapid mode
+if (fighter.rapidTimer > 0) {
+  ctx.fillStyle = "#ffcc33";
+  ctx.fillRect(
+    fighter.x + 10,
+    fighter.y - 8,
+    22,
+    5
+  );
+}
 }
 
 function drawHealthBar(ctx, fighter, x, y, label) {
