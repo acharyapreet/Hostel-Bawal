@@ -47,7 +47,7 @@ export const CHARACTERS = {
   bunty: {
     id: "bunty",
     name: "Bunty Ustaad",
-    description: "Defensive shield specialist who absorbs pressure and counters.",
+    description: "Balanced character with no major weakness.",
     color: "#9b7ede",
     hp: 120,
     speed: 230,

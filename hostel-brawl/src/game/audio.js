@@ -79,6 +79,11 @@ export function playSfx(name) {
     case "attack": tone(240,0.09,"square",0.045,150); break;
     case "heavy": tone(125,0.19,"sawtooth",0.09,55); break;
     case "hit": tone(95,0.12,"triangle",0.13,42); break;
+    case "wood": tone(125,0.16,"triangle",0.15,48); tone(520,0.045,"square",0.035,260); break;
+    case "metal": tone(880,0.18,"triangle",0.11,330); break;
+    case "whip": tone(420,0.10,"sawtooth",0.08,90); break;
+    case "hockey": tone(170,0.15,"square",0.12,65); break;
+    case "slipper": tone(210,0.11,"triangle",0.12,80); break;
     case "block": tone(620,0.08,"square",0.07,280); break;
     case "jump": tone(280,0.12,"square",0.055,520); break;
     case "land": tone(85,0.10,"triangle",0.075,48); break;

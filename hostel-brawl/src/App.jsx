@@ -189,21 +189,6 @@ export default function App() {
     setGameKey((key) => key + 1);
   }
 
-  useEffect(() => {
-    const onEnter = (event) => {
-      if (event.key !== "Enter" || event.repeat) return;
-      if (event.target instanceof HTMLElement && event.target.closest("button, input, textarea, select")) return;
-      if (screen === "menu") setScreen("select");
-      else if (screen === "select") continueToOpponent();
-      else if (screen === "opponent") startGame();
-      else if (screen === "intro") beginFight();
-      else if (screen === "ending") startGame();
-      else if (screen === "settings" || screen === "guide") backToMenu();
-    };
-    window.addEventListener("keydown", onEnter);
-    return () => window.removeEventListener("keydown", onEnter);
-  }, [screen, selected, opponentId, story]);
-
   return (
     <main className="app">
       {screen !== "fight" && (
@@ -240,9 +225,8 @@ export default function App() {
           <div className="page-heading"><span className="menu-kicker">MAKE IT YOURS</span><h2>SETTINGS</h2></div>
           <div className="setting-row"><div><h3>Game sound</h3><p>Music and fighting sound effects</p></div><button className={`toggle-button ${!audio.muted ? "enabled" : ""}`} onClick={() => changeAudio({ muted: !audio.muted })}>{audio.muted ? "SOUND OFF" : "SOUND ON"}</button></div>
           <div className="setting-row"><div><h3>Master volume</h3><p>Adjust overall game volume</p></div><div className="volume-setting"><strong>{Math.round(audio.volume * 100)}%</strong><input aria-label="Master volume" type="range" min="0" max="1" step="0.05" value={audio.volume} onChange={(e) => changeAudio({ volume: Number(e.target.value) })} /></div></div>
-          <div className="setting-row control-layout-setting"><div><h3>Street Fighter controls</h3><p>Movement: A / D · Jump: W · Crouch: S</p><p>Punches: U / I / O · Kicks: J / K / L</p><p>Special: Q · Block: Space · Interact / throw: E · Pause: Esc</p></div><span className="phase-label">KEYBOARD</span></div>
           <div className="setting-row difficulty-setting"><div><h3>AI difficulty</h3><p>Choose how challenging your opponent should be.</p></div><div className="difficulty-options" role="group" aria-label="AI difficulty">{["easy", "medium", "hard"].map((level) => <button key={level} type="button" className={`mode-button ${difficulty === level ? "active" : ""}`} onClick={() => setDifficulty(level)} aria-pressed={difficulty === level}>{level.toUpperCase()}</button>)}</div></div>
-          <p className="settings-note">Audio browser ke first click ke baad activate hota hai. AI difficulty kisi bhi match se pehle change kar sakte ho.</p>
+          <p className="settings-note">Audio browser ke first click ke baad activate hota hai. Controls aur AI difficulty kisi bhi match se pehle change kar sakte ho.</p>
           <button className="secondary-button back-button" onClick={backToMenu}>← BACK TO MENU</button>
         </section>
       )}
@@ -251,10 +235,11 @@ export default function App() {
         <section className="page-panel guide-panel">
           <div className="page-heading"><span className="menu-kicker">NEW PLAYER?</span><h2>HOW TO PLAY</h2><p>Learn the controls before entering the corridor.</p></div>
           <div className="guide-grid">
-            <article className="guide-card"><span className="guide-icon">↔</span><h3>Movement</h3><p><kbd>A</kbd> / <kbd>D</kbd> Move left and right</p><p><kbd>W</kbd> Jump · <kbd>S</kbd> Crouch</p></article>
-            <article className="guide-card"><span className="guide-icon">🥊</span><h3>Punches & Kicks</h3><p><kbd>U</kbd> Light · <kbd>I</kbd> Medium · <kbd>O</kbd> Heavy Punch</p><p><kbd>J</kbd> Light · <kbd>K</kbd> Medium · <kbd>L</kbd> Heavy Kick</p></article>
-            <article className="guide-card"><span className="guide-icon">🛡</span><h3>Defense & Specials</h3><p><kbd>Space</kbd> Hold to block · <kbd>Q</kbd> Character special</p><p><kbd>Esc</kbd> Pause · <kbd>Enter</kbd> Resume / confirm.</p></article>
-            <article className="guide-card"><span className="guide-icon">🩴</span><h3>Weapons & pickups</h3><p><kbd>E</kbd> Interact / throw equipped chappal. Nearby weapons and floor pickups are collected automatically.</p><p>Mess paratha, energy drink and Maggi boosts can turn the round around.</p></article>
+            <article className="guide-card"><span className="guide-icon">↔</span><h3>Movement</h3><p><kbd>A</kbd> / <kbd>D</kbd> Move left / right</p><p><kbd>W</kbd> Jump · <kbd>S</kbd> Crouch</p></article>
+            <article className="guide-card"><span className="guide-icon">✊</span><h3>Punches</h3><p><kbd>U</kbd> Light · <kbd>I</kbd> Medium</p><p><kbd>O</kbd> Heavy Punch</p></article>
+            <article className="guide-card"><span className="guide-icon">🦵</span><h3>Kicks</h3><p><kbd>J</kbd> Light · <kbd>K</kbd> Medium</p><p><kbd>L</kbd> Heavy Kick</p></article>
+            <article className="guide-card"><span className="guide-icon">🛡</span><h3>Defense & special</h3><p><kbd>Space</kbd> Block · <kbd>Q</kbd> Special ability</p><p><kbd>Esc</kbd> Pause · <kbd>Enter</kbd> Confirm / Resume</p></article>
+            <article className="guide-card"><span className="guide-icon">🩴</span><h3>Weapons & pickups</h3><p><kbd>E</kbd> Pick up a nearby weapon</p><p>Use your attack buttons to swing an equipped weapon. Chappal can be thrown with a heavy punch.</p></article>
           </div>
           <div className="guide-tip"><strong>Match rules</strong><p>First to win 2 rounds wins the match. Each round lasts 90 seconds. Watch out for the Warden!</p></div>
           <button className="secondary-button back-button" onClick={backToMenu}>← BACK TO MENU</button>
@@ -340,10 +325,10 @@ export default function App() {
           <section className="arena-section">
             <div className="arena-heading"><div><h2>Hostel Corridor Arena</h2><p>{character.name} vs {opponent.name} · Best of 3 · 90-second rounds</p></div><span className="phase-label">ARCADE MODE</span></div>
             <div className="game-shell">
-              <GameCanvas key={gameKey} characterId={selected} botCharacterId={opponentId} onMatchEnd={handleMatchEnd} difficulty={difficulty} />
+              <GameCanvas key={gameKey} characterId={selected} botCharacterId={opponentId} onMatchEnd={handleMatchEnd} onExit={backToMenu} difficulty={difficulty} />
 
             </div>
-            <div className="controls"><span><kbd>A</kbd>/<kbd>D</kbd> Move</span><span><kbd>W</kbd> Jump · <kbd>S</kbd> Crouch</span><span><kbd>U</kbd>/<kbd>I</kbd>/<kbd>O</kbd> Punch</span><span><kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> Kick</span><span><kbd>Q</kbd> Special</span><span><kbd>Space</kbd> Block</span><span><kbd>E</kbd> Interact</span><span><kbd>Esc</kbd> Pause</span></div>
+            <div className="controls"><span><kbd>A</kbd>/<kbd>D</kbd> Move</span><span><kbd>W</kbd> Jump</span><span><kbd>S</kbd> Crouch</span><span><kbd>U</kbd>/<kbd>I</kbd>/<kbd>O</kbd> Punch</span><span><kbd>J</kbd>/<kbd>K</kbd>/<kbd>L</kbd> Kick</span><span><kbd>Q</kbd> Special</span><span><kbd>Space</kbd> Block</span><span><kbd>E</kbd> Pick up</span><span><kbd>Esc</kbd> Pause</span><span><kbd>Enter</kbd> Resume</span></div>
           </section>
         </>
       )}

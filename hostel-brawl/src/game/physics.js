@@ -1,148 +1,291 @@
+
 import { GAME_CONFIG } from "./config";
 
+
 export function createFighter(character, x, facing) {
+  // Character-specific hurtboxes follow each enlarged 1.4x silhouette while
+  // keeping every fighter's feet aligned to the same arena floor.
   const dimensions = {
-    golu: { width: 78, height: 94 },
-    lamboo: { width: 54, height: 116 },
-    chhotu: { width: 52, height: 75 },
-    pappu: { width: 56, height: 97 },
-    bunty: { width: 56, height: 97 },
+    golu: { width: 76, height: 92 },
+    lamboo: { width: 46, height: 112 },
+    chhotu: { width: 50, height: 74 },
+    pappu: { width: 52, height: 94 },
+    bunty: { width: 52, height: 94 },
   };
-  const { width, height } = dimensions[character.id] || { width: 56, height: 97 };
+  const { width, height } = dimensions[character.id] || dimensions.bunty;
+
   return {
-    id: character.id, name: character.name, color: character.color,
-    x, y: GAME_CONFIG.ARENA.GROUND_Y - height, width, height,
-    standingHeight: height, crouchHeight: 64,
-    vx: 0, vy: 0, impactTimer: 0, speed: character.speed,
-    jumpForce: character.jump, strength: character.strength,
-    maxHp: character.hp, hp: character.hp, facing, onGround: true,
-    isBlocking: false, isCrouching: false,
-    attackType: null, attackTimer: 0, attackCooldown: 0, attackElapsed: 0,
-    attackData: null, hitTargets: [], hitCount: 0, attackPhase: "idle",
-    hasHit: false, specialCooldown: 0, previousSpecial: false,
-    rapidTimer: 0, shieldTimer: 0, dashTimer: 0,
-    previousAttack: false, previousThrow: false,
-    blockTimer: 0, blockReactionCooldown: 0,
-    hitFlash: 0, hitReactionTimer: 0, hitDirection: 1, knockbackTimer: 0,
-    speedBoostTimer: 0, attackBoostTimer: 0, weaponThrowCooldown: 0,
-    specialEffectTimer: 0, specialEffectType: null,
-    comboCount: 0, comboTimer: 0, comboDamage: 0, blockStunTimer: 0,
-    aiAttackReactionTimer: 0.35, aiBlockReactionTimer: 0, aiBlockPending: false,
-    jumpKeyWasDown: false, aiDecisionTimer: 0, aiJumpCooldown: 0,
-    aiRepositionTimer: 0, aiDashCooldown: 0,
+
+    id: character.id,
+    name: character.name,
+    color: character.color,
+
+    x,
+    y: GAME_CONFIG.ARENA.GROUND_Y - height,
+
+    width,
+    height,
+
+    vx: 0,
+    vy: 0,
+    impactTimer: 0,
+    speed: character.speed,
+    jumpForce: character.jump,
+    strength: character.strength,
+
+    maxHp: character.hp,
+    hp: character.hp,
+
+    facing,
+    onGround: true,
+
+    // Combat state
+    isBlocking: false,
+    attackType: null,
+    attackTimer: 0,
+    attackCooldown: 0,
+    hasHit: false,
+    specialCooldown: 0,
+previousU: false,
+
+// Special ability timers
+rapidTimer: 0,
+shieldTimer: 0,
+dashTimer: 0,
+
+    // Input state
+    previousAttack: false,
+    previousSpecial: false,
+    previousThrow: false,
+    previousInteract: false,
+    previousButtons: {},
+    attackElapsed: 0,
+    attackDuration: 0,
+    attackFamily: null,
+    attackHitActive: false,
+    isCrouching: false,
+    weaponId: null,
+    weaponDurability: 0,
+    animTime: 0,
+    landingTimer: 0,
+    poseState: "neutral",
+
+    // AI defence state
+    blockTimer: 0,
+    blockReactionCooldown: 0,
+
+    // Hit effect
+    hitFlash: 0,
+hitReactionTimer: 0,
+hitDirection: 1,
   };
 }
 
+
+
 export function updatePlayer(player, input, deltaTime) {
-  const crouching = input.isDown("crouch") && player.onGround && player.attackTimer <= 0;
-  player.isCrouching = crouching;
-  const targetHeight = crouching ? player.crouchHeight : player.standingHeight;
-  if (player.onGround) {
-    player.height = targetHeight;
-    player.y = GAME_CONFIG.ARENA.GROUND_Y - targetHeight;
-  }
-  let direction = player.hitReactionTimer > 0 || player.blockStunTimer > 0
-    ? 0
-    : (input.isDown("right") ? 1 : 0) - (input.isDown("left") ? 1 : 0);
-  player.knockbackTimer = Math.max(0, (player.knockbackTimer || 0) - deltaTime);
-  if (player.hitReactionTimer > 0 || player.blockStunTimer > 0) {
-    if (player.knockbackTimer > 0) player.vx *= Math.pow(0.035, deltaTime);
-    else player.vx = 0;
-  } else if (player.dashTimer > 0) {
-    player.dashTimer = Math.max(0, player.dashTimer - deltaTime);
+  let direction = 0;
+
+  if (input.isDown("left")) direction -= 1;
+  if (input.isDown("right")) direction += 1;
+
+  if (player.dashTimer > 0) {
+    player.dashTimer = Math.max(
+      0,
+      player.dashTimer - deltaTime
+    );
+
     player.vx = player.facing * player.speed * 2.5;
   } else {
-    const boost = player.speedBoostTimer > 0 ? 1.4 : 1;
-    player.vx = direction * player.speed * (crouching ? 0.28 : 1) * boost;
+    const speedMultiplier =
+    player.speedBoostTimer > 0 ? 1.4 : 1;
+
+    player.vx = direction * player.speed * speedMultiplier;
   }
-  if (direction && player.dashTimer <= 0) player.facing = direction;
-  const jumpPressed = input.isDown("jump") && !crouching && player.hitReactionTimer <= 0 && player.blockStunTimer <= 0;
-  if (jumpPressed && !player.jumpKeyWasDown && player.onGround) {
-    player.vy = -player.jumpForce; player.onGround = false;
-    player.isCrouching = false; player.height = player.standingHeight;
-    player.y = GAME_CONFIG.ARENA.GROUND_Y - player.height;
+
+  if (direction !== 0 && player.dashTimer <= 0) {
+    player.facing = direction;
   }
+  player.isCrouching = input.isDown("crouch") && player.onGround;
+
+  const jumpPressed = input.isDown("jump");
+
+  if (
+    jumpPressed &&
+    !player.jumpKeyWasDown &&
+    player.onGround
+  ) {
+    player.vy = -player.jumpForce;
+    player.onGround = false;
+  }
+
   player.jumpKeyWasDown = jumpPressed;
+
+  player.animTime = (player.animTime || 0) + deltaTime;
+  player.landingTimer = Math.max(0, (player.landingTimer || 0) - deltaTime);
   applyPhysics(player, deltaTime);
 }
 
+
 export function updateBot(bot, target, deltaTime, pickup = null, weaponPickup = null, difficulty = "medium") {
-  const tuning = {
+  const difficultyTuning = {
     easy: { speed: 0.78, decision: 1.35, jump: 0.55, evade: 0.55 },
     medium: { speed: 1, decision: 1, jump: 1, evade: 1 },
-    hard: { speed: 1.12, decision: 0.76, jump: 1.25, evade: 1.25 },
+    hard: { speed: 1.13, decision: 0.72, jump: 1.35, evade: 1.4 },
   }[difficulty] || { speed: 1, decision: 1, jump: 1, evade: 1 };
-  const bc = bot.x + bot.width / 2, tc = target.x + target.width / 2;
-  const dx = tc - bc, distance = Math.abs(dx), toward = dx >= 0 ? 1 : -1;
+  const botCenter = bot.x + bot.width / 2;
+  const targetCenter = target.x + target.width / 2;
+  const distanceX = targetCenter - botCenter;
+  const absoluteDistance = Math.abs(distanceX);
   const hpRatio = bot.hp / Math.max(1, bot.maxHp);
+  const towardTarget = distanceX >= 0 ? 1 : -1;
+
   bot.aiDecisionTimer = Math.max(0, (bot.aiDecisionTimer || 0) - deltaTime);
   bot.aiJumpCooldown = Math.max(0, (bot.aiJumpCooldown || 0) - deltaTime);
   bot.aiRepositionTimer = Math.max(0, (bot.aiRepositionTimer || 0) - deltaTime);
   bot.aiDashCooldown = Math.max(0, (bot.aiDashCooldown || 0) - deltaTime);
+
+  // Decisions are deliberately slower and persistent. The old AI changed its
+  // strafe direction several times per second, causing visible left/right jitter.
   if (bot.aiDecisionTimer <= 0) {
-    bot.aiDecisionTimer = (0.8 + Math.random() * 0.5) * tuning.decision;
-    bot.aiJumpIntent = Math.random() < (bot.id === "pappu" ? 0.22 : 0.12) * tuning.jump;
-    bot.aiEvadeIntent = Math.random() < 0.18 * tuning.evade;
+    bot.aiDecisionTimer = (0.85 + Math.random() * 0.45) * difficultyTuning.decision;
+    bot.aiJumpIntent = Math.random() < (bot.id === "pappu" ? 0.22 : 0.13) * difficultyTuning.jump;
+    bot.aiEvadeIntent = Math.random() < (bot.id === "chhotu" ? 0.42 : 0.2) * difficultyTuning.evade;
   }
-  let desiredPickup = null, urgency = 0;
+
+  // Pickups are strategic detours, not frame-by-frame target switches.
+  let desiredPickup = null;
+  let pickupUrgency = 0;
   if (pickup) {
-    if (pickup.id === "paratha" && bot.maxHp - bot.hp >= 13) urgency = hpRatio < 0.55 ? 3 : 1.35;
-    if (pickup.id === "energy" && !(bot.speedBoostTimer > 1)) urgency = 1.25;
-    if (pickup.id === "maggi" && !(bot.attackBoostTimer > 1)) urgency = 1.4;
-    if (pickup.id === "chappal" && distance > 155 && !(bot.dashTimer > 0)) urgency = 1.1;
-    if (urgency) desiredPickup = pickup;
+    if (pickup.id === "paratha" && bot.maxHp - bot.hp >= 13) pickupUrgency = hpRatio < 0.55 ? 3 : 1.35;
+    if (pickup.id === "energy" && !(bot.speedBoostTimer > 1)) pickupUrgency = 1.25;
+    if (pickup.id === "maggi" && !(bot.attackBoostTimer > 1)) pickupUrgency = 1.4;
+    if (pickup.id === "chappal" && absoluteDistance > 155 && !(bot.dashTimer > 0)) pickupUrgency = 1.1;
+    if (pickupUrgency > 0) desiredPickup = pickup;
   }
-  if (weaponPickup && (!bot.weaponId || (bot.weaponDurability || 0) <= 2) && urgency < 2) {
-    desiredPickup = weaponPickup; urgency = 2;
-  }
-  let direction = 0, seeking = false;
-  if (desiredPickup && urgency > 0) {
-    const pd = Math.abs(desiredPickup.x - bc);
-    if (pd < 420 && (distance > 115 || hpRatio < 0.38 || pd < 90)) {
-      seeking = true; if (pd > 24) direction = desiredPickup.x > bc ? 1 : -1;
+  if (weaponPickup) {
+    const needsWeapon = !bot.weaponId || (bot.weaponDurability || 0) <= 2;
+    if (needsWeapon && 2.0 > pickupUrgency) {
+      desiredPickup = weaponPickup;
+      pickupUrgency = 2.0;
     }
   }
-  if (!seeking) {
-    if (hpRatio < 0.32 && distance < 190 && bot.aiRepositionTimer <= 0) {
-      bot.aiRepositionTimer = 0.9; bot.aiRetreatDirection = -toward;
+
+  let direction = 0;
+  let seekingPickup = false;
+  bot.aiSeekingWeapon = Boolean(weaponPickup && desiredPickup === weaponPickup && !bot.weaponId);
+  if (desiredPickup && pickupUrgency > 0) {
+    const pickupDistance = Math.abs(desiredPickup.x - botCenter);
+    const safeToCollect = absoluteDistance > 115 || hpRatio < 0.38 || pickupDistance < 90;
+    if (pickupDistance < 420 && safeToCollect) {
+      seekingPickup = true;
+      if (pickupDistance > 24) direction = desiredPickup.x > botCenter ? 1 : -1;
     }
-    const retreat = bot.aiRepositionTimer > 0 && hpRatio < 0.42;
-    const preferred = bot.id === "lamboo" ? 142 : bot.id === "golu" ? 105 : bot.id === "bunty" ? 118 : 100;
-    if (retreat) direction = bot.aiRetreatDirection || -toward;
-    else if (distance > preferred + 35) direction = toward;
-    else if (distance < preferred - 36 && bot.id === "lamboo") direction = -toward;
   }
-  const personality = bot.id === "chhotu" ? 0.98 : bot.id === "golu" ? 0.74 : bot.id === "pappu" ? 0.9 : bot.id === "lamboo" ? 0.84 : 0.78;
+
+  if (!seekingPickup) {
+    // Retreat is a committed short movement with a cooldown, not a constantly
+    // recalculated direction. It ends naturally and the bot re-engages.
+    if (hpRatio < 0.32 && absoluteDistance < 190 && bot.aiRepositionTimer <= 0) {
+      bot.aiRepositionTimer = 0.95;
+      bot.aiRetreatDirection = -towardTarget;
+    }
+
+    const retreating = bot.aiRepositionTimer > 0 && hpRatio < 0.42;
+    const nearLeft = bot.x <= GAME_CONFIG.ARENA.LEFT + 14;
+    const nearRight = bot.x + bot.width >= GAME_CONFIG.ARENA.RIGHT - 14;
+    if (retreating) {
+      direction = bot.aiRetreatDirection || -towardTarget;
+      if ((nearLeft && direction < 0) || (nearRight && direction > 0)) direction *= -1;
+    } else {
+      // Each fighter has a preferred combat distance. Use a wide dead-zone so
+      // tiny position changes never reverse movement direction.
+      const preferred = bot.id === "lamboo" ? 132 : bot.id === "golu" ? 82 : bot.id === "bunty" ? 112 : 100;
+      const approachThreshold = preferred + 24;
+      const retreatThreshold = Math.max(48, preferred - 34);
+
+      if (absoluteDistance > approachThreshold) {
+        direction = towardTarget;
+      } else if (absoluteDistance < retreatThreshold && bot.id === "lamboo") {
+        direction = -towardTarget;
+      } else {
+        direction = 0;
+      }
+
+      // Only move around when there's a real tactical reason (corner pressure),
+      // not random idle strafing while already in a useful attack position.
+      if (direction === 0 && (nearLeft || nearRight)) {
+        if ((nearLeft && targetCenter < botCenter) || (nearRight && targetCenter > botCenter)) direction = towardTarget;
+      }
+    }
+  }
+
+  const personalitySpeed = bot.id === "chhotu" ? 0.96 : bot.id === "golu" ? 0.74 : bot.id === "pappu" ? 0.9 : bot.id === "lamboo" ? 0.82 : 0.76;
+  const speedMultiplier = bot.speedBoostTimer > 0 ? 1.4 : 1;
+  const retreatMultiplier = !seekingPickup && hpRatio < 0.42 && bot.aiRepositionTimer > 0 ? 1.12 : 1;
   bot.dashTimer = Math.max(0, (bot.dashTimer || 0) - deltaTime);
-  bot.knockbackTimer = Math.max(0, (bot.knockbackTimer || 0) - deltaTime);
-  if (bot.hitReactionTimer > 0 || bot.blockStunTimer > 0) {
-    bot.dashTimer = 0;
-    if (bot.knockbackTimer > 0) bot.vx *= Math.pow(0.035, deltaTime);
-    else bot.vx = 0;
-  } else {
-    bot.vx = bot.dashTimer > 0 ? toward * bot.speed * 2.1 : direction * bot.speed * personality * (bot.speedBoostTimer > 0 ? 1.4 : 1) * tuning.speed;
+  bot.vx = bot.dashTimer > 0
+    ? towardTarget * bot.speed * 2.15
+    : direction * bot.speed * personalitySpeed * speedMultiplier * retreatMultiplier * difficultyTuning.speed;
+
+  // Chhotu's dash is triggered on a cooldown, never by per-frame randomness.
+  if (bot.id === "chhotu" && !seekingPickup && hpRatio > 0.28 && absoluteDistance > 155 && absoluteDistance < 285 && bot.onGround && bot.aiDashCooldown <= 0 && bot.aiDecisionTimer > 0.75) {
+    bot.dashTimer = 0.2;
+    bot.aiDashCooldown = 3.1;
   }
-  if (bot.id === "chhotu" && !seeking && distance > 155 && distance < 285 && bot.onGround && bot.aiDashCooldown <= 0) {
-    bot.dashTimer = 0.2; bot.aiDashCooldown = 3.2;
+
+  // Always face the opponent while fighting; face a pickup only while collecting.
+  if (seekingPickup && desiredPickup) bot.facing = desiredPickup.x >= botCenter ? 1 : -1;
+  else bot.facing = towardTarget;
+
+  const shouldEvade = absoluteDistance < 170 && target.attackTimer > 0 && bot.aiEvadeIntent;
+  const shouldHop = bot.aiJumpIntent && absoluteDistance > 110 && absoluteDistance < 300;
+  const shouldEscape = hpRatio < 0.42 && bot.aiRepositionTimer > 0;
+  if (bot.onGround && bot.aiJumpCooldown <= 0 && (shouldEvade || shouldHop || shouldEscape)) {
+    bot.vy = -bot.jumpForce * (shouldEscape ? 0.9 : 0.8);
+    bot.onGround = false;
+    bot.aiJumpCooldown = shouldEvade ? 1.05 : 1.55;
+    bot.aiJumpIntent = false;
+    bot.aiEvadeIntent = false;
   }
-  bot.facing = seeking && desiredPickup ? (desiredPickup.x >= bc ? 1 : -1) : toward;
-  const evade = distance < 175 && target.attackTimer > 0 && bot.aiEvadeIntent;
-  const hop = bot.aiJumpIntent && distance > 110 && distance < 300;
-  if (bot.onGround && bot.hitReactionTimer <= 0 && bot.blockStunTimer <= 0 && bot.aiJumpCooldown <= 0 && (evade || hop)) {
-    bot.vy = -bot.jumpForce * 0.78; bot.onGround = false;
-    bot.aiJumpCooldown = evade ? 1.1 : 1.55; bot.aiJumpIntent = false; bot.aiEvadeIntent = false;
-  }
+
+  bot.animTime = (bot.animTime || 0) + deltaTime;
+  bot.landingTimer = Math.max(0, (bot.landingTimer || 0) - deltaTime);
   applyPhysics(bot, deltaTime);
 }
 
 function applyPhysics(fighter, deltaTime) {
   const { ARENA, PHYSICS } = GAME_CONFIG;
+  const wasAirborne = !fighter.onGround;
+
+  // Gravity
   fighter.vy += PHYSICS.GRAVITY * deltaTime;
+
+  // Position update
   fighter.x += fighter.vx * deltaTime;
   fighter.y += fighter.vy * deltaTime;
-  if (fighter.x < ARENA.LEFT) { fighter.x = ARENA.LEFT; fighter.vx = 0; }
-  if (fighter.x + fighter.width > ARENA.RIGHT) { fighter.x = ARENA.RIGHT - fighter.width; fighter.vx = 0; }
+
+  // Left boundary
+  if (fighter.x < ARENA.LEFT) {
+    fighter.x = ARENA.LEFT;
+    fighter.vx = 0;
+  }
+
+  // Right boundary
+  if (fighter.x + fighter.width > ARENA.RIGHT) {
+    fighter.x = ARENA.RIGHT - fighter.width;
+    fighter.vx = 0;
+  }
+
+  // Ground collision
   const groundTop = ARENA.GROUND_Y - fighter.height;
-  if (fighter.y >= groundTop) { fighter.y = groundTop; fighter.vy = 0; fighter.onGround = true; }
-  else fighter.onGround = false;
+
+  if (fighter.y >= groundTop) {
+    fighter.y = groundTop;
+    fighter.vy = 0;
+    fighter.onGround = true;
+    if (wasAirborne) fighter.landingTimer = 0.16;
+  } else {
+    fighter.onGround = false;
+  }
 }

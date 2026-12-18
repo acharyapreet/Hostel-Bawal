@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { updateCombat } from "./combat";
 import { GAME_CONFIG } from "./config";
@@ -11,10 +11,16 @@ import {
   beginCamera, createPresentation, drawPresentationOverlay, updatePresentation,
 } from "./presentation";
 import { unlockAudio, playSfx, startMusic } from "./audio";
-import { createWeaponManager, updateWeapons, drawWeapons } from "./weapons";
+import { createWeaponManager, updateWeapons, drawWeapons, getNearestGroundWeapon } from "./weapons";
 
-export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, difficulty = "medium" }) {
+export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, onExit, difficulty = "medium" }) {
   const canvasRef = useRef(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const resumeRef = useRef(() => {});
+  const pauseRef = useRef(() => {});
+  const restartRoundRef = useRef(() => {});
+  const onExitRef = useRef(onExit);
+  onExitRef.current = onExit;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -24,12 +30,6 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
     const player = createFighter(playerCharacter, 220, 1);
     const bot = createFighter(botCharacter, 690, -1);
     const input = new InputController();
-    let paused = false;
-    const handlePause = (event) => {
-      if (event.key === "Escape" && !event.repeat) { event.preventDefault(); paused = !paused; input.keys.clear(); }
-      else if (event.key === "Enter" && paused) { event.preventDefault(); paused = false; }
-    };
-    window.addEventListener("keydown", handlePause);
     const presentation = createPresentation();
 
     let playerWins = 0, botWins = 0, roundNumber = 1;
@@ -40,6 +40,7 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
     let wardenTriggered = false, wardenActive = false, wardenX = -100, wardenTimer = 0;
     let wardenTriggerTime = 12 + Math.random() * 10;
     let animationId, previousTime = 0;
+    let paused = false, pauseWasDown = false;
     const pickupManager = createPickupManager();
     const weaponManager = createWeaponManager();
 
@@ -67,6 +68,17 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
       if (playerWins >= 2 || botWins >= 2) matchOver = true;
     }
 
+    function setPauseState(nextPaused) {
+      paused = nextPaused;
+      setIsPaused(nextPaused);
+      input.keys.clear();
+      pauseWasDown = input.isDown("pause");
+    }
+
+    function resumeGame() {
+      setPauseState(false);
+    }
+
     function resetRound() {
       Object.assign(player, createFighter(playerCharacter, 220, 1));
       Object.assign(bot, createFighter(botCharacter, 690, -1));
@@ -91,17 +103,29 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
       previous.pickupMessage = "";
       previous.weaponMessage = "";
       roundNumber++;
+      setPauseState(false);
     }
+
+    resumeRef.current = resumeGame;
+    pauseRef.current = () => { if (!paused) setPauseState(true); };
+    restartRoundRef.current = resetRound;
 
     function detectSounds() {
       if (player.attackTimer > 0 && previous.playerAttack <= 0) {
-        playSfx("attack");
+        playSfx(player.attackType?.endsWith("Heavy") ? "heavy" : "attack");
       }
       if (bot.attackTimer > 0 && previous.botAttack <= 0) {
-        playSfx("attack");
+        playSfx(bot.attackType?.endsWith("Heavy") ? "heavy" : "attack");
       }
-      if (player.impactTimer > 0 && previous.playerImpact <= 0) playSfx(player.isBlocking ? "block" : "hit");
-      if (bot.impactTimer > 0 && previous.botImpact <= 0) playSfx(bot.isBlocking ? "block" : "hit");
+      const impactSound = (fighter) => {
+        if (fighter.isBlocking) return "block";
+        if (fighter.lastHitKind === "weapon") {
+          return ({ bat:"wood", hockey:"hockey", kada:"metal", belt:"whip", chappal:"slipper" })[fighter.lastWeaponId] || "hit";
+        }
+        return "hit";
+      };
+      if (player.impactTimer > 0 && previous.playerImpact <= 0) playSfx(impactSound(player));
+      if (bot.impactTimer > 0 && previous.botImpact <= 0) playSfx(impactSound(bot));
       if (player.specialEffectTimer > 0 && previous.playerSpecial <= 0) playSfx("special");
       if (bot.specialEffectTimer > 0 && previous.botSpecial <= 0) playSfx("special");
       if ((player.rapidTimer > 0 && previous.playerRapid <= 0) || (player.shieldTimer > 0 && previous.playerShield <= 0)) playSfx("special");
@@ -134,6 +158,10 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
       if (!previousTime) previousTime = currentTime;
       const deltaTime = Math.min((currentTime - previousTime) / 1000, 0.032);
       previousTime = currentTime;
+      const pauseDown = input.isDown("pause");
+      if (pauseDown && !pauseWasDown) setPauseState(!paused);
+      pauseWasDown = pauseDown;
+      if (paused && input.isDown("confirm")) resumeGame();
 
       if (!paused && !roundOver && !matchOver) {
         if (wardenActive) {
@@ -149,7 +177,7 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
             wardenX = -100;
           } else {
             updatePlayer(player, input, deltaTime);
-            updateBot(bot, player, deltaTime, pickupManager.active, weaponManager.active, difficulty);
+            updateBot(bot, player, deltaTime, pickupManager.active, getNearestGroundWeapon(weaponManager, bot), difficulty);
             updateCombat(player, bot, input, deltaTime, weaponManager, difficulty);
             updatePickups(pickupManager, player, bot, deltaTime);
             updateWeapons(weaponManager, player, bot, deltaTime);
@@ -170,13 +198,12 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
         if (roundOverElapsed >= 2.5) resetRound();
       }
 
-      if (input.endFrame) input.endFrame();
       const renderStatus = {
         playerWins, botWins, roundNumber, roundOver, matchOver,
-        roundWinner, timeRemaining, wardenActive, wardenX,
+        roundWinner, timeRemaining, wardenActive, wardenX, paused,
       };
       detectSounds();
-      updatePresentation(presentation, player, bot, renderStatus, deltaTime);
+      if (!paused) updatePresentation(presentation, player, bot, renderStatus, deltaTime);
 
       if (matchOver && !matchEndNotified) {
         matchEndNotified = true;
@@ -195,16 +222,6 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
       renderGame(ctx, player, bot, renderStatus, pickupManager);
       drawWeapons(ctx, weaponManager, player, bot);
       drawPresentationOverlay(ctx, presentation);
-      if (paused) {
-        ctx.fillStyle = "rgba(7, 12, 22, 0.78)";
-        ctx.fillRect(0, 0, GAME_CONFIG.WIDTH, GAME_CONFIG.HEIGHT);
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#ffe08a"; ctx.font = "bold 38px monospace";
-        ctx.fillText("PAUSED", GAME_CONFIG.WIDTH / 2, GAME_CONFIG.HEIGHT / 2 - 8);
-        ctx.fillStyle = "#ffffff"; ctx.font = "16px monospace";
-        ctx.fillText("PRESS ENTER TO RESUME  ·  ESC TO TOGGLE", GAME_CONFIG.WIDTH / 2, GAME_CONFIG.HEIGHT / 2 + 30);
-        ctx.textAlign = "left";
-      }
       ctx.restore();
       animationId = requestAnimationFrame(gameLoop);
     }
@@ -214,10 +231,27 @@ export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, di
       cancelAnimationFrame(animationId);
       input.destroy();
       window.removeEventListener("keydown", handleAudioGesture);
-      window.removeEventListener("keydown", handlePause);
       canvas.removeEventListener("pointerdown", handleAudioGesture);
     };
   }, [characterId, botCharacterId, onMatchEnd, difficulty]);
 
-  return <canvas ref={canvasRef} width={GAME_CONFIG.WIDTH} height={GAME_CONFIG.HEIGHT} className="game-canvas" />;
+  return (
+    <div className="game-canvas-wrap">
+      <canvas ref={canvasRef} width={GAME_CONFIG.WIDTH} height={GAME_CONFIG.HEIGHT} className="game-canvas" />
+      {!isPaused && <button className="game-pause-trigger" type="button" onClick={() => pauseRef.current()} aria-label="Pause game">Ⅱ PAUSE</button>}
+      {isPaused && (
+        <div className="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <div className="pause-menu-card">
+            <span className="pause-eyebrow">HOSTEL BAWAL · MATCH PAUSED</span>
+            <h2 id="pause-title">PAUSED</h2>
+            <p>Fighters, timer, AI and pickups are frozen.</p>
+            <button className="pause-resume-button" type="button" onClick={() => resumeRef.current()}>▶ RESUME</button>
+            <button className="pause-secondary-button" type="button" onClick={() => restartRoundRef.current()}>↻ RESTART ROUND</button>
+            <button className="pause-secondary-button" type="button" onClick={() => onExitRef.current?.()}>⌂ MAIN MENU</button>
+            <small>Press ESC or ENTER to resume</small>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

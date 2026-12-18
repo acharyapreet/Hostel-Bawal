@@ -1,6 +1,7 @@
 
 import { GAME_CONFIG } from "./config";
 import { drawPickup } from "./pickups";
+import { drawHeldWeapon } from "./weapons";
 
 function drawBackground(ctx) {
   const { WIDTH, HEIGHT, ARENA } = GAME_CONFIG;
@@ -194,11 +195,16 @@ function drawFighter(ctx, fighter) {
 const attacking = fighter.attackTimer > 0;
 const blocking = fighter.isBlocking;
 const jumping = !fighter.onGround;
+const attackProgress = fighter.attackDuration > 0 ? Math.max(0, Math.min(1, fighter.attackElapsed / fighter.attackDuration)) : 0;
+const crouching = Boolean(fighter.isCrouching);
 
-const animationTime = Date.now() / 1000;
+const animationTime = fighter.animTime || Date.now() / 1000;
+const victoryPose = fighter.poseState === "victory";
+const defeatPose = fighter.poseState === "defeat";
 
-// Smooth walking cycle
-const walkCycle = Math.sin(animationTime * 11);
+// Smooth walk/run cycle: faster cadence when the fighter is actually sprinting.
+const runFactor = Math.abs(fighter.vx) > fighter.speed * 0.78 ? 1.38 : 1;
+const walkCycle = Math.sin(animationTime * 10.5 * runFactor);
 const oppositeWalkCycle = Math.sin(animationTime * 11 + Math.PI);
 
 // Gentle idle breathing
@@ -209,7 +215,8 @@ const bob = moving && !jumping
   ? Math.abs(walkCycle) * 2.5
   : jumping
     ? 0
-    : idleBreathing * 1.2;
+    : idleBreathing * 1.2 - (fighter.landingTimer > 0 ? 3 * (fighter.landingTimer / .16) : 0) + (victoryPose ? Math.abs(Math.sin(animationTime * 6)) * 4 : 0);
+const crouchOffset = crouching ? 11 : 0;
 
 // Leg movement
 const leftLegSwing = moving && !jumping
@@ -219,6 +226,9 @@ const leftLegSwing = moving && !jumping
 const rightLegSwing = moving && !jumping
   ? oppositeWalkCycle * 4
   : 0;
+
+  // Weapon wind-up can pass behind the fighter silhouette before the strike.
+  drawHeldWeapon(ctx, fighter, true);
 
   // Shadow remains aligned with the actual fighter position
   ctx.fillStyle = "rgba(0,0,0,0.3)";
@@ -241,12 +251,12 @@ const reactionOffset =
 // Move character slightly away from the attack
 ctx.translate(
   x + width / 2 + reactionOffset,
-  y + height + bob
+  y + height + bob - crouchOffset
 );
 
-ctx.scale(facing || 1, 1);
-ctx.scale(1.45, 1.45);
-if (fighter.isCrouching) ctx.translate(0, 12);
+// Draw the procedural fighter at a larger, crisp vector scale. Collision
+// width/height are increased in createFighter to stay close to this silhouette.
+ctx.scale((facing || 1) * 1.4, 1.4);
 
 // Slight body shake during impact
 if (hitProgress > 0) {
@@ -265,17 +275,19 @@ ctx.fillStyle = "#252a34";
 const leftLegX = -style.legWidth - 2;
 const rightLegX = 2;
 
+const kicking = attacking && fighter.attackFamily === "kick";
+const kickReach = kicking ? Math.sin(attackProgress * Math.PI) * (fighter.attackType === "kickHeavy" ? 34 : fighter.attackType === "kickMedium" ? 25 : 17) : 0;
+const kickHeight = fighter.attackPose === "air" ? -18 : fighter.attackPose === "crouch" ? 8 : 0;
 ctx.fillRect(
-  leftLegX + leftLegSwing * 0.5,
-  -style.legHeight + Math.max(0, leftLegSwing),
+  leftLegX + leftLegSwing * 0.5 - (kicking ? kickReach * 0.15 : 0),
+  -style.legHeight + Math.max(0, leftLegSwing) + crouchOffset * 0.15 + (kicking ? kickHeight : 0),
   style.legWidth,
   style.legHeight
 );
-
 ctx.fillRect(
-  rightLegX + rightLegSwing * 0.5,
-  -style.legHeight + Math.max(0, rightLegSwing),
-  style.legWidth,
+  rightLegX + rightLegSwing * 0.5 + (kicking ? kickReach : 0),
+  -style.legHeight + Math.max(0, rightLegSwing) + crouchOffset * 0.15 + (kicking ? kickHeight : 0),
+  style.legWidth + (kicking ? kickReach * 0.55 : 0),
   style.legHeight
 );
 
@@ -295,11 +307,16 @@ ctx.fillRect(
   style.legWidth + 5,
   5
 );
+ctx.strokeStyle = "rgba(12,16,24,.9)"; ctx.lineWidth = 1.5;
+ctx.strokeRect(leftLegX + leftLegSwing * .5, -style.legHeight + Math.max(0,leftLegSwing), style.legWidth, style.legHeight);
+ctx.strokeRect(rightLegX + rightLegSwing * .5, -style.legHeight + Math.max(0,rightLegSwing), style.legWidth, style.legHeight);
 
-
-
-  // Body
-  ctx.fillStyle = fighter.hitFlash > 0 ? "#ffffff" : color;
+  // Body: subtle directional shading instead of a flat colour block.
+  const bodyGradient = ctx.createLinearGradient(-halfBody, 0, halfBody, 0);
+  bodyGradient.addColorStop(0, fighter.hitFlash > 0 ? "#ffffff" : color);
+  bodyGradient.addColorStop(0.52, fighter.hitFlash > 0 ? "#ffffff" : color);
+  bodyGradient.addColorStop(1, fighter.hitFlash > 0 ? "#d9d9d9" : "#253142");
+  ctx.fillStyle = bodyGradient;
 
   if (id === "golu") {
     // Broad shoulders + round belly
@@ -328,68 +345,81 @@ ctx.fillRect(
   // Shirt detail
   ctx.fillStyle = "rgba(255,255,255,0.2)";
   ctx.fillRect(bodyX + 5, bodyY + 5, 5, style.bodyHeight - 10);
+  // Clean silhouette outline and soft side shading improve readability.
+  ctx.strokeStyle = "rgba(18,22,30,0.85)";
+  ctx.lineWidth = 2;
+  if (id === "golu") {
+    ctx.beginPath(); ctx.ellipse(0, bodyY + 21, style.bodyWidth / 2, 17, 0, 0, Math.PI * 2); ctx.stroke();
+  } else ctx.strokeRect(bodyX, bodyY, style.bodyWidth, style.bodyHeight);
+  ctx.fillStyle = "rgba(0,0,0,0.14)";
+  ctx.fillRect(bodyX + style.bodyWidth - 5, bodyY + 4, 5, style.bodyHeight - 8);
 
   // Belt
   ctx.fillStyle = "#292929";
   ctx.fillRect(bodyX, bodyY + style.bodyHeight - 4, style.bodyWidth, 4);
-
-  // Arms
-  ctx.fillStyle = "#e8b58b";
-
-  if (blocking) {
-    ctx.fillRect(halfBody - 8, bodyY - 4, 9, 22);
-    ctx.fillRect(-halfBody + 1, bodyY - 4, 9, 22);
-  } else if (attacking && fighter.attackType === "kick") {
-    const kickLength = fighter.attackPhase === "active" ? 39 : 27;
-    ctx.fillRect(halfBody - 2, -style.legHeight + 3, kickLength, 10);
-    ctx.fillStyle = "#111820";
-    ctx.fillRect(halfBody - 2 + kickLength - 3, -style.legHeight + 1, 13, 12);
-  } else if (attacking) {
-    // Lamboo gets a visibly longer punch
-    const punchLength = id === "lamboo"
-      ? fighter.attackMoveName?.includes("HEAVY") ? 43 : 34
-      : fighter.attackMoveName?.includes("HEAVY") ? 29 : 20;
-
-    ctx.fillRect(
-      halfBody - 5,
-      bodyY + 4,
-      punchLength,
-      9
-    );
-
-    // Fist
-    ctx.fillStyle = "#f1c49b";
-    ctx.fillRect(
-      halfBody - 5 + punchLength - 2,
-      bodyY + 3,
-      9,
-      11
-    );
-  } else {
-    const armSwing = moving && !jumping
-    ? walkCycle * 5
-    : jumping
-      ? -5
-      : idleBreathing * 1.5;
-
-  ctx.fillRect(
-    -halfBody - 5,
-    bodyY + 5 + armSwing,
-    8,
-    18
-  );
-
-  ctx.fillRect(
-    halfBody - 3,
-    bodyY + 5 - armSwing,
-    8,
-    18
-  );
+  // Signature costume accents keep each hostel fighter readable at a glance.
+  if (id === "golu") {
+    ctx.strokeStyle = "#f6d18a"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-15, bodyY + 4); ctx.lineTo(13, bodyY + 26); ctx.stroke();
+    ctx.fillStyle = "#f4c56b"; ctx.fillRect(-8, bodyY + 14, 16, 5);
+  } else if (id === "lamboo") {
+    ctx.fillStyle = "rgba(225,245,255,.55)"; ctx.fillRect(-3, bodyY + 4, 6, style.bodyHeight - 10);
+    ctx.fillStyle = "#233b58"; ctx.fillRect(-halfBody, bodyY + style.bodyHeight - 9, style.bodyWidth, 5);
+  } else if (id === "chhotu") {
+    ctx.fillStyle = "#f7d36b"; ctx.fillRect(-halfBody + 3, bodyY + 4, 7, 4);
+    ctx.fillStyle = "#263448"; ctx.fillRect(halfBody - 9, bodyY + 5, 7, 12);
+  } else if (id === "pappu") {
+    ctx.fillStyle = "#f7d34a"; ctx.fillRect(-halfBody, bodyY + 8, style.bodyWidth, 5);
+    ctx.fillStyle = "#1c694d"; ctx.fillRect(-5, bodyY + 15, 10, 8);
+  } else if (id === "bunty") {
+    ctx.strokeStyle = "#e9e2ff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-8, bodyY + 4); ctx.lineTo(0, bodyY + 14); ctx.lineTo(8, bodyY + 4); ctx.stroke();
+    ctx.fillStyle = "#e9e2ff"; ctx.fillRect(-3, bodyY + 16, 6, 7);
   }
 
+  // Arms: individual punch frames with visible elbow extension and fist.
+  ctx.fillStyle = "#e8b58b";
+  const armY = bodyY + 5;
+  if (victoryPose) {
+    ctx.save(); ctx.translate(0, -4 - Math.abs(Math.sin(animationTime * 6)) * 4);
+    ctx.rotate(-.35); ctx.fillRect(-halfBody - 4, bodyY - 13, 10, 24);
+    ctx.rotate(.7); ctx.fillRect(halfBody - 4, bodyY - 13, 10, 24); ctx.restore();
+  } else if (defeatPose) {
+    ctx.fillStyle = "#b9846d";
+    ctx.fillRect(-halfBody - 5, bodyY + 15, 9, 19);
+    ctx.fillRect(halfBody - 3, bodyY + 15, 9, 19);
+  } else if (blocking) {
+    ctx.fillRect(halfBody - 8, bodyY - 8, 10, 23);
+    ctx.fillRect(-halfBody + 1, bodyY - 8, 10, 23);
+  } else if (attacking && fighter.attackFamily === "punch") {
+    const reach = (fighter.attackType === "punchHeavy" ? 37 : fighter.attackType === "punchMedium" ? 29 : 21) * Math.sin(Math.min(1, attackProgress * 1.35) * Math.PI / 2);
+    const retract = attackProgress > .72 ? (attackProgress - .72) * 22 : 0;
+    const poseY = armY + (fighter.attackPose === "crouch" ? 9 : fighter.attackPose === "air" ? -9 : 0);
+    ctx.fillRect(halfBody - 5, poseY, 10, 10);
+    ctx.fillRect(halfBody + 1, poseY + 2, Math.max(8, reach - retract), 9);
+    ctx.fillStyle = "#f1c49b";
+    ctx.beginPath(); ctx.arc(halfBody + reach - retract + 5, poseY + 6, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e8b58b";
+    ctx.fillRect(-halfBody - 5, armY + 5, 9, 17);
+  } else if (attacking && fighter.attackFamily === "kick") {
+    ctx.fillRect(-halfBody - 5, armY + 3, 9, 18);
+    ctx.fillRect(halfBody - 3, armY + 3, 9, 18);
+    // Guarding arms remain up while the kicking leg extends.
+    ctx.fillRect(halfBody - 8, bodyY - 3, 9, 18);
+  } else {
+    const armSwing = moving && !jumping ? walkCycle * 5 : jumping ? -5 : idleBreathing * 1.5;
+    ctx.fillRect(-halfBody - 5, armY + armSwing, 8, 18);
+    ctx.fillRect(halfBody - 3, armY - armSwing, 8, 18);
+  }
+
+
   // Head
-  ctx.fillStyle = style.headColor;
+  const skin = ctx.createLinearGradient(headX, headY, headX + style.headWidth, headY);
+  skin.addColorStop(0, "#bd805f"); skin.addColorStop(.45, style.headColor); skin.addColorStop(1, "#f2c8a5");
+  ctx.fillStyle = skin;
   ctx.fillRect(headX, headY, style.headWidth, style.headHeight);
+  ctx.strokeStyle = "#302a2b"; ctx.lineWidth = 1.7;
+  ctx.strokeRect(headX, headY, style.headWidth, style.headHeight);
 
   // Hair
   ctx.fillStyle = id === "golu" || id === "bunty"
@@ -424,11 +454,17 @@ ctx.fillRect(
     ctx.fillRect(7, headY - 4, 5, 7);
   }
 
-  // Eye
-  ctx.fillStyle = "#171717";
-  ctx.fillRect(7, headY + 9, 3, 4);
+  // Eyes, brow and mouth face the opponent (local +X is the forward direction).
+  ctx.fillStyle = "#241c1a";
+  ctx.fillRect(5, headY + 7, 5, 2);
+  ctx.fillRect(6, headY + 10, 3, 4);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(7, headY + 10, 1.5, 1.5);
+  ctx.strokeStyle = "#754b3c"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(4, headY + 17); ctx.lineTo(10, headY + 17); ctx.stroke();
 
   ctx.restore();
+  // Strike phase renders the weapon over the torso, anchored to the same hand pose as hit detection.
+  drawHeldWeapon(ctx, fighter, false);
   // Impact sparks
 if (fighter.impactTimer > 0) {
   const progress = fighter.impactTimer / 0.18;
@@ -439,7 +475,9 @@ if (fighter.impactTimer > 0) {
   ctx.save();
 
   ctx.globalAlpha = progress;
-  ctx.fillStyle = "#ffdd55";
+  ctx.fillStyle = fighter.lastHitKind === "weapon"
+    ? (fighter.lastWeaponId === "bat" ? "#f3c17a" : fighter.lastWeaponId === "hockey" ? "#d9efff" : fighter.lastWeaponId === "kada" ? "#e8f2ff" : "#ffd166")
+    : "#ffdd55";
 
   const sparkPositions = [
     [-12, -8],
@@ -463,6 +501,15 @@ if (fighter.impactTimer > 0) {
   ctx.restore();
 }
 
+  if (fighter.damageNumberTimer > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, fighter.damageNumberTimer / .2);
+    ctx.fillStyle = fighter.lastHitKind === "weapon" ? "#ffd166" : "#ffffff";
+    ctx.font = "bold 16px monospace"; ctx.textAlign = "center";
+    ctx.fillText(`-${fighter.damageNumber}`, x + width / 2, y - 26 - (0.75 - fighter.damageNumberTimer) * 24);
+    ctx.restore();
+  }
+
   // Name
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 12px monospace";
@@ -479,12 +526,12 @@ if (fighter.impactTimer > 0) {
 
   // Attack indicator: visible slash arc for normal and heavy attacks
   if (attacking) {
-    const heavy = fighter.attackMoveName?.includes("HEAVY") || false;
+    const heavy = Boolean(fighter.attackType && fighter.attackType.endsWith("Heavy"));
     const attackX = x + width / 2 + facing * (width * 0.42);
     const attackY = y + height * 0.43;
 
     ctx.save();
-    ctx.globalAlpha = Math.min(1, fighter.attackTimer / (heavy ? 0.32 : 0.18) + 0.2);
+    ctx.globalAlpha = Math.min(1, fighter.attackTimer / Math.max(0.01, fighter.attackDuration || 0.3) + 0.2);
     ctx.strokeStyle = heavy ? "#ffcc33" : "#f4fbff";
     ctx.lineWidth = heavy ? 6 : 3;
     ctx.beginPath();
@@ -767,19 +814,9 @@ if (pickupManager) {
 
   drawHealthBar(ctx, player, 25, 55, "PLAYER");
   drawHealthBar(ctx, bot, 635, 55, "AI BOT");
-  for (const fighter of [player, bot]) {
-    if ((fighter.comboCount || 0) >= 2 && fighter.comboTimer > 0) {
-      ctx.save();
-      ctx.textAlign = "center";
-      ctx.font = "bold 17px monospace";
-      ctx.fillStyle = "#ffe17d";
-      ctx.shadowColor = "rgba(0,0,0,0.8)";
-      ctx.shadowBlur = 5;
-      ctx.fillText(`${fighter.comboCount} HIT COMBO`, fighter.x + fighter.width / 2, fighter.y - 26);
-      ctx.restore();
-    }
-  }
 
+  player.poseState = status.roundOver && status.roundWinner === "PLAYER" ? "victory" : status.roundOver && status.roundWinner === "AI BOT" ? "defeat" : "neutral";
+  bot.poseState = status.roundOver && status.roundWinner === "AI BOT" ? "victory" : status.roundOver && status.roundWinner === "PLAYER" ? "defeat" : "neutral";
   const fighters = [player, bot].sort(
     (a, b) => a.y - b.y
   );
@@ -836,6 +873,16 @@ if (pickupManager) {
     35
   );
 
+  if (status.paused) {
+    ctx.fillStyle = "rgba(5, 8, 14, 0.78)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 36px monospace"; ctx.textAlign = "center";
+    ctx.fillText("PAUSED", WIDTH / 2, HEIGHT / 2 - 12);
+    ctx.font = "16px monospace"; ctx.fillStyle = "#ffe29a";
+    ctx.fillText("PRESS ENTER TO RESUME  ·  ESC TO CONTINUE", WIDTH / 2, HEIGHT / 2 + 28);
+    ctx.textAlign = "left";
+  }
+
   // Round / Match result
   if (status.roundOver) {
     ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
@@ -865,6 +912,12 @@ if (pickupManager) {
     );
   }
 
+  for (const [fighter, hx, label] of [[player, 25, "P1"], [bot, 635, "AI"]]) {
+    if (fighter.weaponId) {
+      ctx.fillStyle = "#ffe29a"; ctx.font = "bold 11px monospace";
+      ctx.fillText(`${label} WEAPON: ${fighter.weaponId.toUpperCase()}  DUR ${fighter.weaponDurability}`, hx, 101);
+    }
+  }
   ctx.textAlign = "left";
 }
 

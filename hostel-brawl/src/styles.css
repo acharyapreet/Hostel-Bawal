@@ -188,3 +188,20 @@
 .player-defeat .ending-story-card>p{color:#e5d5dc}
 .player-defeat .ending-story-card blockquote{color:#f3b8c4}
 .player-defeat .ending-final-note{color:#fda4af}
+
+
+/* HOSTEL BAWAL — in-match pause menu */
+.game-canvas-wrap{position:relative;width:100%;isolation:isolate}
+.pause-menu{position:absolute;inset:3px;z-index:20;display:grid;place-items:center;padding:18px;background:rgba(4,9,18,.82);backdrop-filter:blur(5px);border-radius:4px}
+.pause-menu-card{width:min(390px,94%);padding:26px 24px 22px;text-align:center;background:linear-gradient(150deg,#263a55,#111c2e);border:1px solid #7890ad;border-radius:14px;box-shadow:0 18px 65px #000b,inset 0 1px #ffffff20;display:flex;flex-direction:column;gap:11px}
+.pause-eyebrow{font-size:9px;font-weight:900;letter-spacing:2px;color:#ffd166}
+.pause-menu-card h2{margin:0;color:#fff;font:900 46px/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:3px;text-shadow:3px 3px #8a4a17}
+.pause-menu-card p{margin:0 0 5px;color:#b9c8dc;font-size:12px;line-height:1.5}
+.pause-resume-button,.pause-secondary-button{min-height:42px;border-radius:7px;font-weight:900;letter-spacing:1px;cursor:pointer;transition:transform .15s,filter .15s}
+.pause-resume-button{border:1px solid #ffe5a1;background:linear-gradient(#ffe08a,#e7a82e);color:#2b1b05;box-shadow:0 3px #94631b}
+.pause-secondary-button{border:1px solid #506782;background:#20324a;color:#e9f0fa}
+.pause-resume-button:hover,.pause-secondary-button:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.pause-menu-card small{margin-top:3px;color:#90a4bf;font-size:10px}
+
+.game-pause-trigger{position:absolute;z-index:5;top:12px;right:14px;padding:7px 11px;border:1px solid #a9bad1;border-radius:5px;background:#0b1424d9;color:#fff;font-size:10px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 2px 8px #0008}
+.game-pause-trigger:hover{background:#344966}
