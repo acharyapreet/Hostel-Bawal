@@ -1,14 +1,17 @@
 
 import { useEffect, useRef } from "react";
 
+import { updateCombat } from "./combat";
 import { GAME_CONFIG } from "./config";
 import { CHARACTERS } from "./characters";
 import { InputController } from "./input";
+
 import {
   createFighter,
   updatePlayer,
   updateBot,
 } from "./physics";
+
 import { renderGame } from "./renderer";
 
 export default function GameCanvas({ characterId }) {
@@ -20,7 +23,6 @@ export default function GameCanvas({ characterId }) {
 
     const playerCharacter = CHARACTERS[characterId];
 
-    // Bot ke liye player se alag character select karna.
     const botCharacter =
       characterId === "golu"
         ? CHARACTERS.chhotu
@@ -43,12 +45,12 @@ export default function GameCanvas({ characterId }) {
     let animationId;
     let previousTime = 0;
 
+    // Main game loop
     function gameLoop(currentTime) {
       if (!previousTime) {
         previousTime = currentTime;
       }
 
-      // Delta time in seconds. Large frame gaps are capped.
       const deltaTime = Math.min(
         (currentTime - previousTime) / 1000,
         0.032
@@ -56,9 +58,14 @@ export default function GameCanvas({ characterId }) {
 
       previousTime = currentTime;
 
+      // Update movement
       updatePlayer(player, input, deltaTime);
       updateBot(bot, player, deltaTime);
 
+      // Update combat
+      updateCombat(player, bot, input, deltaTime);
+
+      // Render game
       renderGame(ctx, player, bot);
 
       animationId = requestAnimationFrame(gameLoop);
@@ -66,10 +73,12 @@ export default function GameCanvas({ characterId }) {
 
     animationId = requestAnimationFrame(gameLoop);
 
+    // Cleanup
     return () => {
       cancelAnimationFrame(animationId);
       input.destroy();
     };
+
   }, [characterId]);
 
   return (

@@ -1,6 +1,7 @@
 
 import { GAME_CONFIG } from "./config";
 
+
 export function createFighter(character, x, facing) {
   const height = 64;
 
@@ -20,11 +21,34 @@ export function createFighter(character, x, facing) {
 
     speed: character.speed,
     jumpForce: character.jump,
+    strength: character.strength,
+
+    maxHp: character.hp,
+    hp: character.hp,
 
     facing,
     onGround: true,
+
+    // Combat state
+    isBlocking: false,
+    attackType: null,
+    attackTimer: 0,
+    attackCooldown: 0,
+    hasHit: false,
+
+    // Input state
+    previousJ: false,
+    previousK: false,
+
+    // AI defence state
+    blockTimer: 0,
+    blockReactionCooldown: 0,
+
+    // Hit effect
+    hitFlash: 0,
   };
 }
+
 
 export function updatePlayer(player, input, deltaTime) {
   let direction = 0;

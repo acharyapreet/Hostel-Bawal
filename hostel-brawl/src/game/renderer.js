@@ -64,7 +64,12 @@ function drawBackground(ctx) {
 
   // Floor
   ctx.fillStyle = "#777c86";
-  ctx.fillRect(0, ARENA.GROUND_Y, WIDTH, HEIGHT - ARENA.GROUND_Y);
+  ctx.fillRect(
+    0,
+    ARENA.GROUND_Y,
+    WIDTH,
+    HEIGHT - ARENA.GROUND_Y
+  );
 
   ctx.strokeStyle = "#555b65";
   ctx.lineWidth = 2;
@@ -76,7 +81,11 @@ function drawBackground(ctx) {
     ctx.stroke();
   }
 
-  for (let y = ARENA.GROUND_Y; y < HEIGHT; y += 35) {
+  for (
+    let y = ARENA.GROUND_Y;
+    y < HEIGHT;
+    y += 35
+  ) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(WIDTH, y);
@@ -85,7 +94,15 @@ function drawBackground(ctx) {
 }
 
 function drawFighter(ctx, fighter) {
-  const { x, y, width, height, color, facing, name } = fighter;
+  const {
+    x,
+    y,
+    width,
+    height,
+    color,
+    facing,
+    name
+  } = fighter;
 
   // Shadow
   ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
@@ -102,7 +119,9 @@ function drawFighter(ctx, fighter) {
   ctx.fillRect(x + 23, y + 59, 17, 5);
 
   // Body
-  ctx.fillStyle = color;
+  ctx.fillStyle =
+    fighter.hitFlash > 0 ? "#ffffff" : color;
+
   ctx.fillRect(x + 3, y + 20, width - 6, 29);
 
   // Arms
@@ -120,15 +139,93 @@ function drawFighter(ctx, fighter) {
 
   // Eye
   ctx.fillStyle = "#171717";
+
   const eyeX = facing === 1 ? x + 27 : x + 12;
+
   ctx.fillRect(eyeX, y + 10, 4, 4);
 
-  // Name
+  // Fighter name
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 12px monospace";
   ctx.textAlign = "center";
+
   ctx.fillText(name, x + width / 2, y - 12);
+
   ctx.textAlign = "left";
+
+  // Blocking indicator
+  if (fighter.isBlocking) {
+    ctx.strokeStyle = "#66d9ef";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(
+      x - 5,
+      y - 5,
+      width + 10,
+      height + 8
+    );
+  }
+
+  // Attack indicator
+  if (fighter.attackTimer > 0) {
+    ctx.fillStyle =
+      fighter.attackType === "heavy"
+        ? "#ffcc33"
+        : "#ffffff";
+
+    const attackX =
+      facing === 1 ? x + width : x - 18;
+
+    ctx.fillRect(attackX, y + 25, 18, 12);
+  }
+}
+
+function drawHealthBar(ctx, fighter, x, y, label) {
+  const barWidth = 300;
+  const barHeight = 20;
+
+  const percentage = Math.max(
+    0,
+    fighter.hp / fighter.maxHp
+  );
+
+  // Label
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 15px monospace";
+  ctx.fillText(label, x, y - 8);
+
+  // Background
+  ctx.fillStyle = "#3d2930";
+  ctx.fillRect(x, y, barWidth, barHeight);
+
+  // Health
+  ctx.fillStyle =
+    percentage > 0.5
+      ? "#45c46a"
+      : percentage > 0.25
+      ? "#f4b942"
+      : "#e63946";
+
+  ctx.fillRect(
+    x,
+    y,
+    barWidth * percentage,
+    barHeight
+  );
+
+  // Border
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, barWidth, barHeight);
+
+  // HP text
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "12px monospace";
+
+  ctx.fillText(
+    `${Math.ceil(fighter.hp)} / ${fighter.maxHp}`,
+    x + 105,
+    y + 15
+  );
 }
 
 export function renderGame(ctx, player, bot) {
@@ -139,15 +236,26 @@ export function renderGame(ctx, player, bot) {
 
   drawBackground(ctx);
 
-  // Character with lower y is drawn first.
+  // IMPORTANT: Health bars must be drawn inside renderGame.
+  drawHealthBar(ctx, player, 25, 55, "PLAYER");
+  drawHealthBar(ctx, bot, 635, 55, "AI BOT");
+
+  // Draw fighters
   const fighters = [player, bot].sort(
     (a, b) => a.y - b.y
   );
 
-  fighters.forEach((fighter) => drawFighter(ctx, fighter));
+  fighters.forEach((fighter) => {
+    drawFighter(ctx, fighter);
+  });
 
-  // Controls hint
+  // Controls
   ctx.fillStyle = "#ffffff";
   ctx.font = "14px monospace";
-  ctx.fillText("A / D: MOVE     W: JUMP", 20, 25);
+
+  ctx.fillText(
+    "A / D: MOVE   W: JUMP   J: ATTACK   K: HEAVY   L: BLOCK",
+    20,
+    25
+  );
 }
