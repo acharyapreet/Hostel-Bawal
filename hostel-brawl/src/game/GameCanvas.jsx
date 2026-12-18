@@ -40,11 +40,37 @@ export default function GameCanvas({ characterId }) {
     let roundOver = false;
     let matchOver = false;
     let roundWinner = "";
-
     let roundOverElapsed = 0;
+
+    // Round timer
+    const ROUND_DURATION = 90;
+    let timeRemaining = ROUND_DURATION;
+
+    // Warden event
+    let wardenTriggered = false;
+    let wardenActive = false;
+    let wardenX = -100;
+    let wardenTimer = 0;
+
+    let wardenTriggerTime = 12 + Math.random() * 10;
 
     let animationId;
     let previousTime = 0;
+
+    function finishRound(winner) {
+      if (roundOver || matchOver) return;
+
+      roundOver = true;
+      roundOverElapsed = 0;
+      roundWinner = winner;
+
+      if (winner === "PLAYER") playerWins++;
+      if (winner === "AI BOT") botWins++;
+
+      if (playerWins >= 2 || botWins >= 2) {
+        matchOver = true;
+      }
+    }
 
     function resetRound() {
       Object.assign(
@@ -60,6 +86,16 @@ export default function GameCanvas({ characterId }) {
       roundOver = false;
       roundWinner = "";
       roundOverElapsed = 0;
+
+      timeRemaining = ROUND_DURATION;
+
+      wardenTriggered = false;
+      wardenActive = false;
+      wardenX = -100;
+      wardenTimer = 0;
+
+      wardenTriggerTime = 12 + Math.random() * 10;
+
       roundNumber++;
     }
 
@@ -76,37 +112,58 @@ export default function GameCanvas({ characterId }) {
       previousTime = currentTime;
 
       if (!roundOver && !matchOver) {
-        // Movement
-        updatePlayer(player, input, deltaTime);
-        updateBot(bot, player, deltaTime);
+        if (wardenActive) {
+          // Freeze both fighters while warden is present.
+          wardenTimer -= deltaTime;
+          wardenX += 260 * deltaTime;
 
-        // Combat
-        updateCombat(player, bot, input, deltaTime);
+          if (wardenTimer <= 0) {
+            wardenActive = false;
+          }
+        } else {
+          // Round timer
+          timeRemaining -= deltaTime;
 
-        // Check knockout
-        if (player.hp <= 0 || bot.hp <= 0) {
-          roundOver = true;
-          roundOverElapsed = 0;
-
-          if (player.hp > 0) {
-            roundWinner = "PLAYER";
-            playerWins++;
-          } else if (bot.hp > 0) {
-            roundWinner = "AI BOT";
-            botWins++;
+          // Trigger warden once per round
+          if (
+            !wardenTriggered &&
+            ROUND_DURATION - timeRemaining >= wardenTriggerTime
+          ) {
+            wardenTriggered = true;
+            wardenActive = true;
+            wardenTimer = 3;
+            wardenX = -100;
           } else {
-            roundWinner = "DRAW";
+            updatePlayer(player, input, deltaTime);
+            updateBot(bot, player, deltaTime);
+            updateCombat(player, bot, input, deltaTime);
           }
 
-          // Best of 3: first to 2 wins
-          if (playerWins >= 2 || botWins >= 2) {
-            matchOver = true;
+          // Knockout check
+          if (player.hp <= 0 || bot.hp <= 0) {
+            if (player.hp > 0) {
+              finishRound("PLAYER");
+            } else if (bot.hp > 0) {
+              finishRound("AI BOT");
+            } else {
+              finishRound("DRAW");
+            }
+          }
+
+          // Time-up check
+          if (!roundOver && timeRemaining <= 0) {
+            if (player.hp > bot.hp) {
+              finishRound("PLAYER");
+            } else if (bot.hp > player.hp) {
+              finishRound("AI BOT");
+            } else {
+              finishRound("DRAW");
+            }
           }
         }
       } else if (roundOver && !matchOver) {
         roundOverElapsed += deltaTime;
 
-        // Start next round after 2.5 seconds
         if (roundOverElapsed >= 2.5) {
           resetRound();
         }
@@ -119,6 +176,9 @@ export default function GameCanvas({ characterId }) {
         roundOver,
         matchOver,
         roundWinner,
+        timeRemaining,
+        wardenActive,
+        wardenX,
       });
 
       animationId = requestAnimationFrame(gameLoop);
@@ -130,7 +190,6 @@ export default function GameCanvas({ characterId }) {
       cancelAnimationFrame(animationId);
       input.destroy();
     };
-
   }, [characterId]);
 
   return (

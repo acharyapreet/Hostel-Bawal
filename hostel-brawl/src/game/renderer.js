@@ -203,6 +203,53 @@ if (fighter.rapidTimer > 0) {
 }
 }
 
+
+function drawWarden(ctx, x, groundY) {
+  const y = groundY - 76;
+
+  // Shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+  ctx.fillRect(x - 3, groundY - 3, 50, 7);
+
+  // Legs
+  ctx.fillStyle = "#252a34";
+  ctx.fillRect(x + 7, y + 53, 12, 20);
+  ctx.fillRect(x + 29, y + 53, 12, 20);
+
+  // Shoes
+  ctx.fillStyle = "#111820";
+  ctx.fillRect(x + 4, y + 69, 17, 5);
+  ctx.fillRect(x + 27, y + 69, 17, 5);
+
+  // Uniform
+  ctx.fillStyle = "#34495e";
+  ctx.fillRect(x + 3, y + 24, 44, 32);
+
+  // Head
+  ctx.fillStyle = "#e8b58b";
+  ctx.fillRect(x + 11, y, 27, 25);
+
+  // Cap
+  ctx.fillStyle = "#202b3b";
+  ctx.fillRect(x + 7, y - 5, 35, 9);
+
+  // Eyes
+  ctx.fillStyle = "#171717";
+  ctx.fillRect(x + 18, y + 10, 4, 4);
+  ctx.fillRect(x + 29, y + 10, 4, 4);
+
+  // Whistle
+  ctx.fillStyle = "#f4d35e";
+  ctx.fillRect(x + 20, y + 29, 9, 5);
+
+  // Name
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 11px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("WARDEN", x + 25, y - 12);
+  ctx.textAlign = "left";
+}
+
 function drawHealthBar(ctx, fighter, x, y, label) {
   const barWidth = 300;
   const barHeight = 20;
@@ -253,19 +300,18 @@ function drawHealthBar(ctx, fighter, x, y, label) {
 }
 
 
+
 export function renderGame(ctx, player, bot, status = {}) {
-  const { WIDTH, HEIGHT } = GAME_CONFIG;
+  const { WIDTH, HEIGHT, ARENA } = GAME_CONFIG;
 
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   ctx.imageSmoothingEnabled = false;
 
   drawBackground(ctx);
 
-  // Health bars
   drawHealthBar(ctx, player, 25, 55, "PLAYER");
   drawHealthBar(ctx, bot, 635, 55, "AI BOT");
 
-  // Fighters
   const fighters = [player, bot].sort(
     (a, b) => a.y - b.y
   );
@@ -274,7 +320,21 @@ export function renderGame(ctx, player, bot, status = {}) {
     drawFighter(ctx, fighter);
   });
 
-  // Round scoreboard
+  // Warden
+  if (status.wardenActive) {
+    drawWarden(ctx, status.wardenX, ARENA.GROUND_Y);
+
+    ctx.fillStyle = "#ffcc33";
+    ctx.font = "bold 20px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      "ATTENTION! WARDEN IS COMING!",
+      WIDTH / 2,
+      220
+    );
+  }
+
+  // Scoreboard
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 16px monospace";
   ctx.textAlign = "center";
@@ -288,12 +348,27 @@ export function renderGame(ctx, player, bot, status = {}) {
   ctx.font = "bold 14px monospace";
 
   ctx.fillText(
-    `PLAYER ${status.playerWins || 0}  -  ${status.botWins || 0} AI BOT`,
+    `PLAYER ${status.playerWins || 0} - ${status.botWins || 0} AI BOT`,
     WIDTH / 2,
     180
   );
 
-  // Round / Match result overlay
+  // Round timer
+  const seconds = Math.max(
+    0,
+    Math.ceil(status.timeRemaining ?? 90)
+  );
+
+  ctx.font = "bold 20px monospace";
+  ctx.fillStyle = seconds <= 10 ? "#ff5555" : "#ffffff";
+
+  ctx.fillText(
+    `TIME: ${seconds}`,
+    WIDTH / 2,
+    35
+  );
+
+  // Round / Match result
   if (status.roundOver) {
     ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -324,4 +399,5 @@ export function renderGame(ctx, player, bot, status = {}) {
 
   ctx.textAlign = "left";
 }
+
 
