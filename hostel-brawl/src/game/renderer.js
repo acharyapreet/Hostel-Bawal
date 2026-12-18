@@ -182,27 +182,65 @@ function drawFighter(ctx, fighter) {
   const style = styles[id] || styles.bunty;
 
   const moving = Math.abs(fighter.vx) > 5;
-  const attacking = fighter.attackTimer > 0;
-  const blocking = fighter.isBlocking;
-  const jumping = !fighter.onGround;
+const attacking = fighter.attackTimer > 0;
+const blocking = fighter.isBlocking;
+const jumping = !fighter.onGround;
 
-  const walkFrame = moving
-    ? Math.floor(Date.now() / 110) % 2
-    : 0;
+const animationTime = Date.now() / 1000;
 
-  const bob = moving && !jumping
-    ? (walkFrame === 0 ? 1 : -1)
-    : Math.sin(Date.now() / 350) * 1.2;
+// Smooth walking cycle
+const walkCycle = Math.sin(animationTime * 11);
+const oppositeWalkCycle = Math.sin(animationTime * 11 + Math.PI);
+
+// Gentle idle breathing
+const idleBreathing = Math.sin(animationTime * 3);
+
+// Body movement
+const bob = moving && !jumping
+  ? Math.abs(walkCycle) * 2.5
+  : jumping
+    ? 0
+    : idleBreathing * 1.2;
+
+// Leg movement
+const leftLegSwing = moving && !jumping
+  ? walkCycle * 4
+  : 0;
+
+const rightLegSwing = moving && !jumping
+  ? oppositeWalkCycle * 4
+  : 0;
 
   // Shadow remains aligned with the actual fighter position
   ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.fillRect(x - 5, y + height - 2, width + 10, 7);
 
+  // Draw special effects behind the fighter
+  drawSpecialEffect(ctx, fighter);
+
   ctx.save();
 
-  // Character is drawn relative to its feet
-  ctx.translate(x + width / 2, y + height + bob);
-  ctx.scale(facing || 1, 1);
+// Hit reaction intensity
+const hitProgress = fighter.hitReactionTimer > 0
+  ? fighter.hitReactionTimer / 0.2
+  : 0;
+
+// Small visual knockback
+const reactionOffset =
+  fighter.hitDirection * 5 * hitProgress;
+
+// Move character slightly away from the attack
+ctx.translate(
+  x + width / 2 + reactionOffset,
+  y + height + bob
+);
+
+ctx.scale(facing || 1, 1);
+
+// Slight body shake during impact
+if (hitProgress > 0) {
+  ctx.rotate(-fighter.hitDirection * 0.08 * hitProgress);
+}
 
   const halfBody = style.bodyWidth / 2;
   const bodyX = -halfBody;
@@ -210,29 +248,44 @@ function drawFighter(ctx, fighter) {
   const headX = -style.headWidth / 2;
   const headY = style.headTop;
 
-  const legOffset = moving && walkFrame === 1 ? 4 : 0;
+  // Animated legs
+ctx.fillStyle = "#252a34";
 
-  // Legs
-  ctx.fillStyle = "#252a34";
+const leftLegX = -style.legWidth - 2;
+const rightLegX = 2;
 
-  ctx.fillRect(
-    -style.legWidth - 2,
-    -style.legHeight + legOffset,
-    style.legWidth,
-    style.legHeight
-  );
+ctx.fillRect(
+  leftLegX + leftLegSwing * 0.5,
+  -style.legHeight + Math.max(0, leftLegSwing),
+  style.legWidth,
+  style.legHeight
+);
 
-  ctx.fillRect(
-    2,
-    -style.legHeight - legOffset,
-    style.legWidth,
-    style.legHeight
-  );
+ctx.fillRect(
+  rightLegX + rightLegSwing * 0.5,
+  -style.legHeight + Math.max(0, rightLegSwing),
+  style.legWidth,
+  style.legHeight
+);
 
-  // Shoes
-  ctx.fillStyle = "#111820";
-  ctx.fillRect(-style.legWidth - 5, -4 + legOffset, style.legWidth + 5, 5);
-  ctx.fillRect(0, -4 - legOffset, style.legWidth + 5, 5);
+// Shoes
+ctx.fillStyle = "#111820";
+
+ctx.fillRect(
+  leftLegX - 3 + leftLegSwing * 0.5,
+  -4 + Math.max(0, leftLegSwing),
+  style.legWidth + 5,
+  5
+);
+
+ctx.fillRect(
+  rightLegX + rightLegSwing * 0.5,
+  -4 + Math.max(0, rightLegSwing),
+  style.legWidth + 5,
+  5
+);
+
+
 
   // Body
   ctx.fillStyle = fighter.hitFlash > 0 ? "#ffffff" : color;
@@ -297,8 +350,25 @@ function drawFighter(ctx, fighter) {
       11
     );
   } else {
-    ctx.fillRect(-halfBody - 5, bodyY + 5, 8, 18);
-    ctx.fillRect(halfBody - 3, bodyY + 5, 8, 18);
+    const armSwing = moving && !jumping
+    ? walkCycle * 5
+    : jumping
+      ? -5
+      : idleBreathing * 1.5;
+
+  ctx.fillRect(
+    -halfBody - 5,
+    bodyY + 5 + armSwing,
+    8,
+    18
+  );
+
+  ctx.fillRect(
+    halfBody - 3,
+    bodyY + 5 - armSwing,
+    8,
+    18
+  );
   }
 
   // Head
@@ -343,6 +413,39 @@ function drawFighter(ctx, fighter) {
   ctx.fillRect(7, headY + 9, 3, 4);
 
   ctx.restore();
+  // Impact sparks
+if (fighter.impactTimer > 0) {
+  const progress = fighter.impactTimer / 0.18;
+
+  const centerX = x + width / 2;
+  const centerY = y + height / 2;
+
+  ctx.save();
+
+  ctx.globalAlpha = progress;
+  ctx.fillStyle = "#ffdd55";
+
+  const sparkPositions = [
+    [-12, -8],
+    [10, -12],
+    [15, 4],
+    [-8, 12],
+    [0, -18],
+  ];
+
+  sparkPositions.forEach(([offsetX, offsetY], index) => {
+    const spread = (1 - progress) * 12;
+
+    ctx.fillRect(
+      centerX + offsetX + spread * (index % 2 === 0 ? -1 : 1),
+      centerY + offsetY,
+      5,
+      5
+    );
+  });
+
+  ctx.restore();
+}
 
   // Name
   ctx.fillStyle = "#ffffff";
@@ -358,32 +461,159 @@ function drawFighter(ctx, fighter) {
     ctx.strokeRect(x - 5, y - 5, width + 10, height + 8);
   }
 
-  // Attack indicator
+  // Attack indicator: visible slash arc for normal and heavy attacks
   if (attacking) {
-    ctx.fillStyle = fighter.attackType === "heavy"
-      ? "#ffcc33"
-      : "#ffffff";
+    const heavy = fighter.attackType === "heavy";
+    const attackX = x + width / 2 + facing * (width * 0.42);
+    const attackY = y + height * 0.43;
 
-    const attackX = facing === 1 ? x + width : x - 18;
-    ctx.fillRect(attackX, y + 25, 18, 12);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, fighter.attackTimer / (heavy ? 0.32 : 0.18) + 0.2);
+    ctx.strokeStyle = heavy ? "#ffcc33" : "#f4fbff";
+    ctx.lineWidth = heavy ? 6 : 3;
+    ctx.beginPath();
+    ctx.arc(
+      attackX,
+      attackY,
+      heavy ? 29 : 21,
+      facing === 1 ? -1.05 : Math.PI - 1.05,
+      facing === 1 ? 1.05 : Math.PI + 1.05
+    );
+    ctx.stroke();
+
+    ctx.fillStyle = heavy ? "#ffcc33" : "#ffffff";
+    ctx.fillRect(
+      facing === 1 ? x + width : x - 13,
+      attackY - 4,
+      13,
+      8
+    );
+    ctx.restore();
   }
 
-  // Bunty shield
+  // Bunty shield: pulsing protective aura
   if (fighter.shieldTimer > 0) {
+    const pulse = 2 + Math.sin(Date.now() / 90) * 2;
+    ctx.save();
+    ctx.globalAlpha = 0.72;
     ctx.strokeStyle = "#66d9ef";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(x - 9, y - 9, width + 18, height + 18);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(
+      x + width / 2,
+      y + height / 2,
+      width / 2 + 11 + pulse,
+      height / 2 + 10 + pulse,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = "#66d9ef";
+    ctx.fill();
+    ctx.restore();
   }
 
-  // Pappu rapid mode
+  // Pappu rapid mode: energized aura and orbiting sparks
   if (fighter.rapidTimer > 0) {
-    ctx.fillStyle = "#ffcc33";
-    ctx.fillRect(x + 10, y - 8, 22, 5);
+    const pulse = Math.sin(Date.now() / 75) * 4;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = "#ffcc33";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(
+      x + width / 2,
+      y + height / 2,
+      width / 2 + 9 + pulse,
+      height / 2 + 8 + pulse,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffec8a";
+    const sparkY = y + 8 + Math.sin(Date.now() / 55) * 5;
+    ctx.fillRect(x - 5, sparkY, 5, 5);
+    ctx.fillRect(x + width + 2, y + 24 - Math.sin(Date.now() / 65) * 5, 5, 5);
+    ctx.restore();
   }
 }
 
 
 
+
+
+function drawSpecialEffect(ctx, fighter) {
+  const { x, y, width, height, facing = 1 } = fighter;
+  const timer = fighter.specialEffectTimer ?? 0;
+  const type = fighter.specialEffectType;
+
+  if (timer <= 0 || !type) return;
+
+  const duration =
+    type === "golu" ? 0.45 :
+    type === "lamboo" ? 0.38 :
+    type === "chhotu" ? 0.28 : 0.4;
+
+  const progress = Math.max(0, Math.min(1, timer / duration));
+  const centerX = x + width / 2;
+  const centerY = y + height / 2;
+
+  ctx.save();
+
+  if (type === "golu") {
+    // Expanding ground shockwave
+    const radius = 18 + (1 - progress) * 78;
+    ctx.globalAlpha = progress;
+    ctx.strokeStyle = "#ffb52e";
+    ctx.lineWidth = 5 * progress + 1;
+    ctx.beginPath();
+    ctx.ellipse(centerX, y + height - 5, radius, radius * 0.24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#fff0a6";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(centerX, y + height - 5, radius * 0.68, radius * 0.16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  if (type === "lamboo") {
+    // Long forward slap arc
+    ctx.translate(centerX + facing * 24, centerY - 8);
+    ctx.scale(facing, 1);
+    ctx.globalAlpha = progress;
+    ctx.strokeStyle = "#fff0a6";
+    ctx.lineWidth = 7 * progress + 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 48 + (1 - progress) * 12, -1.05, 1.05);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ffb52e";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 61 + (1 - progress) * 10, -0.8, 0.8);
+    ctx.stroke();
+  }
+
+  if (type === "chhotu") {
+    // Three fading after-images behind the dash direction
+    for (let i = 3; i >= 1; i--) {
+      const alpha = progress * (0.12 + (4 - i) * 0.09);
+      const trailX = centerX - facing * i * 17;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#62e7ff";
+      ctx.fillRect(trailX - width * 0.35, y + 13, width * 0.7, height * 0.72);
+      ctx.fillStyle = "#c4f8ff";
+      ctx.fillRect(trailX - width * 0.2, y + 5, width * 0.4, 9);
+    }
+  }
+
+  ctx.restore();
+}
 
 function drawWarden(ctx, x, groundY) {
   const y = groundY - 76;

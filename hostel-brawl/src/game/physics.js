@@ -6,6 +6,7 @@ export function createFighter(character, x, facing) {
   const height = 64;
 
   return {
+
     id: character.id,
     name: character.name,
     color: character.color,
@@ -18,7 +19,7 @@ export function createFighter(character, x, facing) {
 
     vx: 0,
     vy: 0,
-
+    impactTimer: 0,
     speed: character.speed,
     jumpForce: character.jump,
     strength: character.strength,
@@ -53,6 +54,8 @@ dashTimer: 0,
 
     // Hit effect
     hitFlash: 0,
+hitReactionTimer: 0,
+hitDirection: 1,
   };
 }
 
