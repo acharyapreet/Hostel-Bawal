@@ -1,5 +1,6 @@
 
 import { GAME_CONFIG } from "./config";
+import { drawPickup } from "./pickups";
 
 function drawBackground(ctx) {
   const { WIDTH, HEIGHT, ARENA } = GAME_CONFIG;
@@ -301,13 +302,31 @@ function drawHealthBar(ctx, fighter, x, y, label) {
 
 
 
-export function renderGame(ctx, player, bot, status = {}) {
+export function renderGame( ctx, player, bot, status = {}, pickupManager = null) {
   const { WIDTH, HEIGHT, ARENA } = GAME_CONFIG;
 
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   ctx.imageSmoothingEnabled = false;
 
   drawBackground(ctx);
+  // Active pickup
+if (pickupManager) {
+  drawPickup(ctx, pickupManager.active);
+
+  if (pickupManager.messageTimer > 0) {
+    ctx.fillStyle = "#ffcc33";
+    ctx.font = "bold 17px monospace";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      pickupManager.message,
+      GAME_CONFIG.WIDTH / 2,
+      215
+    );
+
+    ctx.textAlign = "left";
+  }
+}
 
   drawHealthBar(ctx, player, 25, 55, "PLAYER");
   drawHealthBar(ctx, bot, 635, 55, "AI BOT");

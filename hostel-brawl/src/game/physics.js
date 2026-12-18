@@ -72,7 +72,10 @@ export function updatePlayer(player, input, deltaTime) {
 
     player.vx = player.facing * player.speed * 2.5;
   } else {
-    player.vx = direction * player.speed;
+    const speedMultiplier =
+    player.speedBoostTimer > 0 ? 1.4 : 1;
+
+    player.vx = direction * player.speed * speedMultiplier;
   }
 
   if (direction !== 0 && player.dashTimer <= 0) {
@@ -107,7 +110,10 @@ export function updateBot(bot, target, deltaTime) {
     direction = distance > 0 ? 1 : -1;
   }
 
-  bot.vx = direction * bot.speed * 0.72;
+  const speedMultiplier =
+  bot.speedBoostTimer > 0 ? 1.4 : 1;
+
+bot.vx = direction * bot.speed * 0.72 * speedMultiplier;
 
   if (direction !== 0) {
     bot.facing = direction;

@@ -5,7 +5,10 @@ import { updateCombat } from "./combat";
 import { GAME_CONFIG } from "./config";
 import { CHARACTERS } from "./characters";
 import { InputController } from "./input";
-
+import {
+  createPickupManager,
+  updatePickups,
+} from "./pickups";
 import {
   createFighter,
   updatePlayer,
@@ -56,6 +59,7 @@ export default function GameCanvas({ characterId }) {
 
     let animationId;
     let previousTime = 0;
+    const pickupManager = createPickupManager();
 
     function finishRound(winner) {
       if (roundOver || matchOver) return;
@@ -96,6 +100,11 @@ export default function GameCanvas({ characterId }) {
 
       wardenTriggerTime = 12 + Math.random() * 10;
 
+      // Reset pickups for the new round
+Object.assign(
+  pickupManager,
+  createPickupManager()
+);
       roundNumber++;
     }
 
@@ -137,6 +146,12 @@ export default function GameCanvas({ characterId }) {
             updatePlayer(player, input, deltaTime);
             updateBot(bot, player, deltaTime);
             updateCombat(player, bot, input, deltaTime);
+            updatePickups(
+  pickupManager,
+  player,
+  bot,
+  deltaTime
+);
           }
 
           // Knockout check
@@ -169,17 +184,23 @@ export default function GameCanvas({ characterId }) {
         }
       }
 
-      renderGame(ctx, player, bot, {
-        playerWins,
-        botWins,
-        roundNumber,
-        roundOver,
-        matchOver,
-        roundWinner,
-        timeRemaining,
-        wardenActive,
-        wardenX,
-      });
+      renderGame(
+  ctx,
+  player,
+  bot,
+  {
+    playerWins,
+    botWins,
+    roundNumber,
+    roundOver,
+    matchOver,
+    roundWinner,
+    timeRemaining,
+    wardenActive,
+    wardenX,
+  },
+  pickupManager
+);
 
       animationId = requestAnimationFrame(gameLoop);
     }

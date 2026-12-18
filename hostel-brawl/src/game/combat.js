@@ -65,6 +65,9 @@ function applyAttack(attacker, target) {
     attacker.attackType === "heavy"
       ? 15 + attacker.strength * 0.55
       : 8 + attacker.strength * 0.35;
+if (attacker.attackBoostTimer > 0) {
+        damage *= 1.5;
+}
 
   if (attacker.rapidTimer > 0) {
     damage *= 1.25;
