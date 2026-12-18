@@ -1,21 +1,16 @@
-
 import { useEffect, useRef } from "react";
 
 import { updateCombat } from "./combat";
 import { GAME_CONFIG } from "./config";
 import { CHARACTERS } from "./characters";
 import { InputController } from "./input";
-import {
-  createPickupManager,
-  updatePickups,
-} from "./pickups";
-import {
-  createFighter,
-  updatePlayer,
-  updateBot,
-} from "./physics";
-
+import { createPickupManager, updatePickups } from "./pickups";
+import { createFighter, updatePlayer, updateBot } from "./physics";
 import { renderGame } from "./renderer";
+import {
+  beginCamera, createPresentation, drawPresentationOverlay, updatePresentation,
+} from "./presentation";
+import { unlockAudio, playSfx, startMusic } from "./audio";
 
 export default function GameCanvas({ characterId, onMatchEnd }) {
   const canvasRef = useRef(null);
@@ -23,125 +18,119 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
-
     const playerCharacter = CHARACTERS[characterId];
-
-    const botCharacter =
-      characterId === "golu"
-        ? CHARACTERS.chhotu
-        : CHARACTERS.golu;
-
+    const botCharacter = characterId === "golu" ? CHARACTERS.chhotu : CHARACTERS.golu;
     const player = createFighter(playerCharacter, 220, 1);
     const bot = createFighter(botCharacter, 690, -1);
-
     const input = new InputController();
+    const presentation = createPresentation();
 
-    let playerWins = 0;
-    let botWins = 0;
-    let roundNumber = 1;
-
-    let roundOver = false;
-    let matchOver = false;
-    let roundWinner = "";
-    let roundOverElapsed = 0;
-
-    // Prevent repeated match-end notifications
+    let playerWins = 0, botWins = 0, roundNumber = 1;
+    let roundOver = false, matchOver = false, roundWinner = "", roundOverElapsed = 0;
     let matchEndNotified = false;
-
-    // Round timer
     const ROUND_DURATION = 90;
     let timeRemaining = ROUND_DURATION;
-
-    // Warden event
-    let wardenTriggered = false;
-    let wardenActive = false;
-    let wardenX = -100;
-    let wardenTimer = 0;
-
+    let wardenTriggered = false, wardenActive = false, wardenX = -100, wardenTimer = 0;
     let wardenTriggerTime = 12 + Math.random() * 10;
-
-    let animationId;
-    let previousTime = 0;
-
+    let animationId, previousTime = 0;
     const pickupManager = createPickupManager();
+
+    const previous = {
+      playerAttack: 0, botAttack: 0, playerImpact: 0, botImpact: 0,
+      playerSpecial: 0, botSpecial: 0, playerRapid: 0, playerShield: 0,
+      playerGrounded: true, botGrounded: true, warden: false,
+      pickupMessage: "", roundOver: false, matchOver: false,
+    };
+
+    function handleAudioGesture() {
+      unlockAudio();
+      startMusic();
+    }
+    window.addEventListener("keydown", handleAudioGesture);
+    canvas.addEventListener("pointerdown", handleAudioGesture);
 
     function finishRound(winner) {
       if (roundOver || matchOver) return;
-
       roundOver = true;
       roundOverElapsed = 0;
       roundWinner = winner;
-
       if (winner === "PLAYER") playerWins++;
       if (winner === "AI BOT") botWins++;
-
-      if (playerWins >= 2 || botWins >= 2) {
-        matchOver = true;
-      }
+      if (playerWins >= 2 || botWins >= 2) matchOver = true;
     }
 
     function resetRound() {
-      Object.assign(
-        player,
-        createFighter(playerCharacter, 220, 1)
-      );
-
-      Object.assign(
-        bot,
-        createFighter(botCharacter, 690, -1)
-      );
-
+      Object.assign(player, createFighter(playerCharacter, 220, 1));
+      Object.assign(bot, createFighter(botCharacter, 690, -1));
       roundOver = false;
       roundWinner = "";
       roundOverElapsed = 0;
-
       timeRemaining = ROUND_DURATION;
-
       wardenTriggered = false;
       wardenActive = false;
       wardenX = -100;
       wardenTimer = 0;
-
       wardenTriggerTime = 12 + Math.random() * 10;
-
-      // Reset pickups
-      Object.assign(
-        pickupManager,
-        createPickupManager()
-      );
-
+      Object.assign(pickupManager, createPickupManager());
+      Object.assign(presentation, createPresentation());
+      previous.playerAttack = previous.botAttack = 0;
+      previous.playerImpact = previous.botImpact = 0;
+      previous.playerSpecial = previous.botSpecial = 0;
+      previous.playerRapid = previous.playerShield = 0;
+      previous.playerGrounded = previous.botGrounded = true;
+      previous.warden = false;
+      previous.pickupMessage = "";
       roundNumber++;
     }
 
-    function gameLoop(currentTime) {
-      if (!previousTime) {
-        previousTime = currentTime;
+    function detectSounds() {
+      if (player.attackTimer > 0 && previous.playerAttack <= 0) {
+        playSfx(player.attackType === "heavy" ? "heavy" : "attack");
       }
+      if (bot.attackTimer > 0 && previous.botAttack <= 0) {
+        playSfx(bot.attackType === "heavy" ? "heavy" : "attack");
+      }
+      if (player.impactTimer > 0 && previous.playerImpact <= 0) playSfx(player.isBlocking ? "block" : "hit");
+      if (bot.impactTimer > 0 && previous.botImpact <= 0) playSfx(bot.isBlocking ? "block" : "hit");
+      if (player.specialEffectTimer > 0 && previous.playerSpecial <= 0) playSfx("special");
+      if (bot.specialEffectTimer > 0 && previous.botSpecial <= 0) playSfx("special");
+      if ((player.rapidTimer > 0 && previous.playerRapid <= 0) || (player.shieldTimer > 0 && previous.playerShield <= 0)) playSfx("special");
+      if (!player.onGround && previous.playerGrounded) playSfx("jump");
+      if (!bot.onGround && previous.botGrounded) playSfx("jump");
+      if (player.onGround && !previous.playerGrounded) playSfx("land");
+      if (bot.onGround && !previous.botGrounded) playSfx("land");
+      if (pickupManager.message && pickupManager.message !== previous.pickupMessage) playSfx("pickup");
+      if (wardenActive && !previous.warden) playSfx("warden");
+      if (roundOver && !previous.roundOver) playSfx(matchOver ? (roundWinner === "PLAYER" ? "victory" : "defeat") : "round");
+      previous.playerAttack = player.attackTimer;
+      previous.botAttack = bot.attackTimer;
+      previous.playerImpact = player.impactTimer;
+      previous.botImpact = bot.impactTimer;
+      previous.playerSpecial = player.specialEffectTimer;
+      previous.botSpecial = bot.specialEffectTimer;
+      previous.playerRapid = player.rapidTimer;
+      previous.playerShield = player.shieldTimer;
+      previous.playerGrounded = player.onGround;
+      previous.botGrounded = bot.onGround;
+      previous.warden = wardenActive;
+      previous.pickupMessage = pickupManager.message;
+      previous.roundOver = roundOver;
+      previous.matchOver = matchOver;
+    }
 
-      const deltaTime = Math.min(
-        (currentTime - previousTime) / 1000,
-        0.032
-      );
-
+    function gameLoop(currentTime) {
+      if (!previousTime) previousTime = currentTime;
+      const deltaTime = Math.min((currentTime - previousTime) / 1000, 0.032);
       previousTime = currentTime;
 
       if (!roundOver && !matchOver) {
         if (wardenActive) {
           wardenTimer -= deltaTime;
           wardenX += 260 * deltaTime;
-
-          if (wardenTimer <= 0) {
-            wardenActive = false;
-          }
+          if (wardenTimer <= 0) wardenActive = false;
         } else {
-          // Round timer
           timeRemaining -= deltaTime;
-
-          // Trigger Warden once per round
-          if (
-            !wardenTriggered &&
-            ROUND_DURATION - timeRemaining >= wardenTriggerTime
-          ) {
+          if (!wardenTriggered && ROUND_DURATION - timeRemaining >= wardenTriggerTime) {
             wardenTriggered = true;
             wardenActive = true;
             wardenTimer = 3;
@@ -150,99 +139,59 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
             updatePlayer(player, input, deltaTime);
             updateBot(bot, player, deltaTime);
             updateCombat(player, bot, input, deltaTime);
-
-            updatePickups(
-              pickupManager,
-              player,
-              bot,
-              deltaTime
-            );
+            updatePickups(pickupManager, player, bot, deltaTime);
           }
-
-          // Knockout check
           if (player.hp <= 0 || bot.hp <= 0) {
-            if (player.hp > 0) {
-              finishRound("PLAYER");
-            } else if (bot.hp > 0) {
-              finishRound("AI BOT");
-            } else {
-              finishRound("DRAW");
-            }
+            if (player.hp > 0) finishRound("PLAYER");
+            else if (bot.hp > 0) finishRound("AI BOT");
+            else finishRound("DRAW");
           }
-
-          // Time-up check
           if (!roundOver && timeRemaining <= 0) {
-            if (player.hp > bot.hp) {
-              finishRound("PLAYER");
-            } else if (bot.hp > player.hp) {
-              finishRound("AI BOT");
-            } else {
-              finishRound("DRAW");
-            }
+            if (player.hp > bot.hp) finishRound("PLAYER");
+            else if (bot.hp > player.hp) finishRound("AI BOT");
+            else finishRound("DRAW");
           }
         }
       } else if (roundOver && !matchOver) {
         roundOverElapsed += deltaTime;
-
-        if (roundOverElapsed >= 2.5) {
-          resetRound();
-        }
+        if (roundOverElapsed >= 2.5) resetRound();
       }
 
-      // Notify App when the match finishes
+      const renderStatus = {
+        playerWins, botWins, roundNumber, roundOver, matchOver,
+        roundWinner, timeRemaining, wardenActive, wardenX,
+      };
+      detectSounds();
+      updatePresentation(presentation, player, bot, renderStatus, deltaTime);
+
       if (matchOver && !matchEndNotified) {
         matchEndNotified = true;
-
         if (onMatchEnd) {
           onMatchEnd({
             winnerSide: roundWinner,
-            winner:
-              roundWinner === "PLAYER"
-                ? playerCharacter.name
-                : botCharacter.name,
+            winner: roundWinner === "PLAYER" ? playerCharacter.name : botCharacter.name,
             playerName: playerCharacter.name,
             botName: botCharacter.name,
-            playerWins,
-            botWins,
+            playerWins, botWins,
           });
         }
       }
 
-      renderGame(
-        ctx,
-        player,
-        bot,
-        {
-          playerWins,
-          botWins,
-          roundNumber,
-          roundOver,
-          matchOver,
-          roundWinner,
-          timeRemaining,
-          wardenActive,
-          wardenX,
-        },
-        pickupManager
-      );
-
+      beginCamera(ctx, presentation);
+      renderGame(ctx, player, bot, renderStatus, pickupManager);
+      drawPresentationOverlay(ctx, presentation);
+      ctx.restore();
       animationId = requestAnimationFrame(gameLoop);
     }
 
     animationId = requestAnimationFrame(gameLoop);
-
     return () => {
       cancelAnimationFrame(animationId);
       input.destroy();
+      window.removeEventListener("keydown", handleAudioGesture);
+      canvas.removeEventListener("pointerdown", handleAudioGesture);
     };
   }, [characterId, onMatchEnd]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      width={GAME_CONFIG.WIDTH}
-      height={GAME_CONFIG.HEIGHT}
-      className="game-canvas"
-    />
-  );
+  return <canvas ref={canvasRef} width={GAME_CONFIG.WIDTH} height={GAME_CONFIG.HEIGHT} className="game-canvas" />;
 }

@@ -72,6 +72,15 @@ function drawBackground(ctx) {
     HEIGHT - ARENA.GROUND_Y
   );
 
+  // Subtle arena lighting strip
+  const floorGlow = ctx.createLinearGradient(
+    0, ARENA.GROUND_Y, 0, ARENA.GROUND_Y + 70
+  );
+  floorGlow.addColorStop(0, "rgba(255,255,255,0.10)");
+  floorGlow.addColorStop(1, "rgba(20,25,35,0.08)");
+  ctx.fillStyle = floorGlow;
+  ctx.fillRect(0, ARENA.GROUND_Y, WIDTH, HEIGHT - ARENA.GROUND_Y);
+
   ctx.strokeStyle = "#555b65";
   ctx.lineWidth = 2;
 
@@ -676,6 +685,9 @@ function drawHealthBar(ctx, fighter, x, y, label) {
   ctx.fillText(label, x, y - 8);
 
   // Background
+  ctx.fillStyle = "rgba(8, 13, 22, 0.82)";
+  ctx.fillRect(x - 5, y - 5, barWidth + 10, barHeight + 10);
+
   ctx.fillStyle = "#3d2930";
   ctx.fillRect(x, y, barWidth, barHeight);
 
@@ -693,6 +705,9 @@ function drawHealthBar(ctx, fighter, x, y, label) {
     barWidth * percentage,
     barHeight
   );
+
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillRect(x, y, barWidth * percentage, 4);
 
   // Border
   ctx.strokeStyle = "#ffffff";
@@ -715,7 +730,12 @@ function drawHealthBar(ctx, fighter, x, y, label) {
 export function renderGame( ctx, player, bot, status = {}, pickupManager = null) {
   const { WIDTH, HEIGHT, ARENA } = GAME_CONFIG;
 
+  // Clear in screen space so camera shake/zoom never leaves old-frame trails.
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
+  ctx.restore();
+
   ctx.imageSmoothingEnabled = false;
 
   drawBackground(ctx);
