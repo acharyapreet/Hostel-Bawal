@@ -245,6 +245,8 @@ ctx.translate(
 );
 
 ctx.scale(facing || 1, 1);
+ctx.scale(1.45, 1.45);
+if (fighter.isCrouching) ctx.translate(0, 12);
 
 // Slight body shake during impact
 if (hitProgress > 0) {
@@ -337,11 +339,16 @@ ctx.fillRect(
   if (blocking) {
     ctx.fillRect(halfBody - 8, bodyY - 4, 9, 22);
     ctx.fillRect(-halfBody + 1, bodyY - 4, 9, 22);
+  } else if (attacking && fighter.attackType === "kick") {
+    const kickLength = fighter.attackPhase === "active" ? 39 : 27;
+    ctx.fillRect(halfBody - 2, -style.legHeight + 3, kickLength, 10);
+    ctx.fillStyle = "#111820";
+    ctx.fillRect(halfBody - 2 + kickLength - 3, -style.legHeight + 1, 13, 12);
   } else if (attacking) {
     // Lamboo gets a visibly longer punch
     const punchLength = id === "lamboo"
-      ? fighter.attackType === "heavy" ? 43 : 34
-      : fighter.attackType === "heavy" ? 29 : 20;
+      ? fighter.attackMoveName?.includes("HEAVY") ? 43 : 34
+      : fighter.attackMoveName?.includes("HEAVY") ? 29 : 20;
 
     ctx.fillRect(
       halfBody - 5,
@@ -472,7 +479,7 @@ if (fighter.impactTimer > 0) {
 
   // Attack indicator: visible slash arc for normal and heavy attacks
   if (attacking) {
-    const heavy = fighter.attackType === "heavy";
+    const heavy = fighter.attackMoveName?.includes("HEAVY") || false;
     const attackX = x + width / 2 + facing * (width * 0.42);
     const attackY = y + height * 0.43;
 
@@ -760,6 +767,18 @@ if (pickupManager) {
 
   drawHealthBar(ctx, player, 25, 55, "PLAYER");
   drawHealthBar(ctx, bot, 635, 55, "AI BOT");
+  for (const fighter of [player, bot]) {
+    if ((fighter.comboCount || 0) >= 2 && fighter.comboTimer > 0) {
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.font = "bold 17px monospace";
+      ctx.fillStyle = "#ffe17d";
+      ctx.shadowColor = "rgba(0,0,0,0.8)";
+      ctx.shadowBlur = 5;
+      ctx.fillText(`${fighter.comboCount} HIT COMBO`, fighter.x + fighter.width / 2, fighter.y - 26);
+      ctx.restore();
+    }
+  }
 
   const fighters = [player, bot].sort(
     (a, b) => a.y - b.y

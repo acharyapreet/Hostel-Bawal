@@ -1,46 +1,190 @@
-* { box-sizing: border-box; }
-body { margin:0; min-width:320px; min-height:100vh; background:#111827; color:#f8fafc; font-family:Arial,sans-serif; }
-button { font:inherit; }
-.app { width:min(1100px,94%); margin:0 auto; padding:32px 0; }
-.game-header { text-align:center; margin-bottom:32px; }
-.eyebrow { color:#f4b942; font-size:12px; font-weight:bold; letter-spacing:3px; }
-.game-header h1 { margin:10px 0; font-size:clamp(36px,7vw,64px); letter-spacing:4px; color:#f4b942; text-shadow:4px 4px #713f12; }
-.subtitle { color:#cbd5e1; }
-.selection-section,.arena-section,.audio-panel { background:#1e293b; border:1px solid #334155; border-radius:12px; padding:20px; margin-bottom:24px; }
-.selection-section h2,.arena-heading h2 { margin-top:0; }
-.character-list { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
-.character-card { min-width:0; padding:14px 8px; background:#273449; color:white; border:2px solid transparent; border-radius:8px; cursor:pointer; display:flex; align-items:center; flex-direction:column; gap:9px; text-align:center; }
-.character-card:hover { background:#334155; }
-.character-card.selected { border-color:#f4b942; background:#3a3a38; }
-.character-avatar { width:34px; height:42px; border:4px solid #172033; border-radius:5px; }
-.character-card strong { font-size:13px; }
-.selected-fighter { color:#cbd5e1; }
-.arena-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
-.arena-heading p { color:#cbd5e1; margin-bottom:0; }
-.phase-label { background:#854d0e; color:#fde68a; border-radius:5px; padding:7px 10px; font-size:12px; font-weight:bold; }
-.game-shell { position:relative; width:100%; }
-.game-canvas { display:block; width:100%; height:auto; border:3px solid #64748b; border-radius:5px; background:#263447; image-rendering:pixelated; }
-.controls { display:flex; justify-content:center; flex-wrap:wrap; gap:24px; padding-top:18px; color:#cbd5e1; font-size:14px; }
-kbd { background:#334155; border:1px solid #64748b; border-radius:4px; padding:4px 8px; color:white; font-weight:bold; }
-.audio-panel { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; }
-.audio-panel h3 { margin:0 0 6px; color:#f4b942; }
-.audio-panel p { margin:0; color:#cbd5e1; font-size:13px; }
-.audio-panel small { width:100%; color:#94a3b8; }
-.audio-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
-.audio-button,.action-button { border:0; border-radius:6px; padding:10px 14px; font-weight:bold; cursor:pointer; color:white; background:#475569; }
-.audio-button.active { background:#15803d; }
-.volume-control { display:flex; align-items:center; gap:8px; color:#cbd5e1; font-size:12px; font-weight:bold; }
-.volume-control input { width:110px; accent-color:#f4b942; }
-.match-overlay { position:absolute; inset:0; background:rgba(0,0,0,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:10; padding:20px; text-align:center; }
-.match-overlay h1 { font-size:clamp(26px,5vw,36px); margin:0 0 10px; color:#ffcc33; }
-.match-overlay .lose-title { color:#fb7185; }
-.match-overlay h2,.match-overlay h3 { margin:8px; }
-.final-score { font-size:42px; font-weight:bold; }
-.result-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:15px; margin-top:20px; }
-.action-button { padding:14px 24px; font-size:16px; }
-.action-button.rematch { background:#22c55e; }
-.action-button.change { background:#2563eb; }
-footer { text-align:center; color:#94a3b8; font-size:12px; padding:12px; }
-@media(max-width:700px) { .character-list { grid-template-columns:repeat(2,minmax(0,1fr)); } .arena-heading { align-items:flex-start; } .controls { gap:12px; } .audio-panel { align-items:flex-start; flex-direction:column; } }
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap');
+:root{font-family:Inter,Arial,sans-serif;color:#f8fafc;background:#0b1020;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#293957 0,#111a2b 42%,#090e19 100%);color:#f8fafc}button{font:inherit}.app{width:min(1120px,94%);margin:0 auto;padding:30px 0 20px}.game-header{text-align:center;margin:0 0 26px}.eyebrow,.menu-kicker{color:#f4b942;font-size:11px;font-weight:800;letter-spacing:3px}.game-header h1{font-family:'Barlow Condensed',Impact,sans-serif;margin:5px 0;font-size:clamp(48px,8vw,76px);line-height:1;letter-spacing:4px;color:#ffd166;text-shadow:4px 4px #713f12}.subtitle{color:#aebbd0;margin:8px 0}.menu-screen,.page-panel,.arena-section{background:linear-gradient(145deg,rgba(30,43,65,.97),rgba(15,24,40,.98));border:1px solid #3a4a62;border-radius:16px;box-shadow:0 22px 70px #0005;overflow:hidden}.menu-screen{position:relative;min-height:490px;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:45px 5% 66px}.menu-art{height:330px;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(#273750 0 72%,#1a2538 72%);border:3px solid #465773;box-shadow:inset 0 0 0 8px #1b293e,8px 8px 0 #0b1220;overflow:hidden}.menu-sun{position:absolute;width:170px;height:170px;border-radius:50%;background:#e9a84b;opacity:.2;top:20px}.menu-floor{position:absolute;bottom:0;width:100%;height:28%;background:repeating-linear-gradient(90deg,#29384c 0 90px,#34465d 91px 94px)}.menu-fighter{z-index:1;width:105px;height:160px;border:5px solid #101827;border-radius:35px 35px 12px 12px;display:grid;place-items:center;font:900 65px 'Barlow Condensed';box-shadow:12px 12px 0 #0b122088;transform:skewY(-4deg)}.fighter-one{background:#d88945;color:#542d1c;align-self:center;margin:0 20px 30px 0}.fighter-two{background:#8d78ca;color:#2e2450;align-self:center;margin:0 0 30px 20px}.menu-vs{z-index:2;color:#ffd166;font:900 52px 'Barlow Condensed';text-shadow:3px 3px #7c351c}.menu-copy{padding:25px 0 25px 38px}.menu-copy h2,.page-heading h2,.fight-topbar h2{font:900 clamp(38px,5vw,58px)/.95 'Barlow Condensed',Impact,sans-serif;letter-spacing:1px;margin:12px 0;color:#fff}.menu-copy h2 em{font-style:normal;color:#ffd166}.menu-copy p,.page-heading p{color:#aebbd0;line-height:1.7;max-width:440px;font-size:14px}.menu-actions{display:grid;gap:11px;margin-top:26px;max-width:310px}.primary-button,.secondary-button,.toggle-button{border:1px solid transparent;border-radius:7px;padding:13px 18px;font-weight:900;letter-spacing:1px;cursor:pointer;transition:.18s transform,.18s filter}.primary-button{background:linear-gradient(180deg,#ffd978,#e7a82e);color:#291b08;box-shadow:0 4px 0 #94631b}.primary-button:hover,.secondary-button:hover,.toggle-button:hover{transform:translateY(-2px);filter:brightness(1.08)}.secondary-button{background:#293950;border-color:#52647f;color:#e8eef8}.menu-footer{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;gap:12px;padding:15px;background:#0b1424;color:#8fa2bf;font-size:10px;font-weight:800;letter-spacing:1.6px}.page-panel{padding:32px 4%}.page-heading{text-align:center;margin-bottom:28px}.page-heading h2{font-size:48px;color:#ffd166}.page-heading p{margin:8px auto}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 12px;border-bottom:1px solid #35445a}.setting-row h3,.guide-card h3{margin:0 0 7px}.setting-row p,.guide-card p{margin:5px 0;color:#aebbd0;font-size:13px}.toggle-button{background:#7f303d;color:#fff}.toggle-button.enabled{background:#176b4b}.volume-setting{display:flex;align-items:center;gap:15px;color:#ffd166}.volume-setting input{accent-color:#f4b942;width:180px}.settings-note{color:#899bb5;font-size:12px;margin:18px 12px}.back-button{display:block;margin:25px auto 0}.guide-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.guide-card{background:#25354c;border:1px solid #3b4d68;border-radius:10px;padding:20px}.guide-icon{font-size:28px;color:#ffd166}.guide-card h3{font-family:'Barlow Condensed';font-size:24px}.guide-card kbd,.controls kbd{background:#101b2d;border:1px solid #536680;border-radius:4px;padding:3px 7px;color:#ffd166;font-weight:800}.guide-tip{background:#302b23;border:1px solid #72582d;border-radius:9px;padding:16px;margin-top:16px}.guide-tip p{color:#e1d2b2;margin-bottom:0;font-size:13px}.character-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.character-card{position:relative;min-width:0;padding:16px 9px;background:#24334a;color:white;border:2px solid #3c4d66;border-radius:10px;cursor:pointer;display:flex;align-items:center;flex-direction:column;gap:9px;text-align:center;transition:.2s}.character-card:hover{transform:translateY(-4px);background:#2d405b}.character-card.selected{border-color:#ffd166;background:#3b3a35;box-shadow:0 0 0 2px #ffd16633}.character-avatar{width:70px;height:82px;border:4px solid #111b2b;border-radius:22px 22px 9px 9px;display:grid;place-items:center;box-shadow:5px 5px 0 #111827;color:#182235;font:900 30px 'Barlow Condensed';position:relative}.character-card strong{font-size:13px}.character-card small{font-size:10px;color:#aebbd0;line-height:1.4;min-height:26px}.character-stats{width:90%;height:5px;background:#101827;border-radius:10px;overflow:hidden}.character-stats i{display:block;height:100%;background:#f4b942}.selected-tag{font-size:9px;letter-spacing:1px;color:#ffd166;font-weight:900}.selection-bottom{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:25px}.selection-bottom p{color:#aebbd0}.selection-bottom strong{color:#ffd166}.selection-bottom>div{display:flex;gap:10px}.fight-topbar{display:flex;justify-content:space-between;align-items:center;margin:0 0 16px}.fight-topbar h2{font-size:36px;margin:5px 0}.arena-section{padding:20px}.arena-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.arena-heading h2{margin:0}.arena-heading p{color:#cbd5e1;margin-bottom:0}.phase-label{background:#854d0e;color:#fde68a;border-radius:5px;padding:7px 10px;font-size:12px;font-weight:bold}.game-shell{position:relative;width:100%}.game-canvas{display:block;width:100%;height:auto;border:3px solid #64748b;border-radius:5px;background:#263447;image-rendering:pixelated}.controls{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;padding-top:18px;color:#cbd5e1;font-size:13px}.match-overlay{position:absolute;inset:0;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10;padding:20px;text-align:center}.match-overlay h1{font-size:clamp(26px,5vw,36px);margin:0 0 10px;color:#ffcc33}.match-overlay .lose-title{color:#fb7185}.match-overlay h2,.match-overlay h3{margin:8px}.final-score{font-size:42px;font-weight:bold}.result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:20px}.action-button{border:0;border-radius:6px;padding:12px 18px;font-weight:bold;cursor:pointer;color:white;background:#475569}.action-button.rematch{background:#15803d}.action-button.change{background:#2563eb}footer{text-align:center;color:#74849d;font-size:11px;padding:20px 8px 5px}.weapon-note{color:#f4d27a;text-align:center;font-size:12px;margin-top:10px}@media(max-width:760px){.menu-screen{grid-template-columns:1fr;padding:24px 6% 65px}.menu-art{height:210px}.menu-fighter{height:115px;width:78px;font-size:48px}.menu-copy{padding:28px 0 5px}.menu-actions{max-width:none}.character-list{grid-template-columns:repeat(2,minmax(0,1fr))}.guide-grid{grid-template-columns:1fr}.selection-bottom{align-items:flex-start;flex-direction:column}.selection-bottom>div{width:100%}.selection-bottom button{flex:1}.arena-heading{align-items:flex-start}.controls{gap:12px}.fight-topbar{align-items:flex-start}.page-panel{padding:25px 5%}.menu-footer{font-size:8px;letter-spacing:.7px}}@media(max-width:420px){.character-list{grid-template-columns:1fr 1fr}.setting-row{align-items:flex-start;flex-direction:column}.volume-setting input{width:150px}}
 
-.weapon-note { color:#f4d27a; text-align:center; font-size:12px; margin-top:10px; }
+/* Phase 8.2 — illustrated fighter and opponent selection */
+.character-select-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.8fr);gap:18px;align-items:stretch}
+.character-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.character-card{padding:10px 8px;gap:8px;min-height:260px}
+.fighter-portrait-wrap{width:100%;height:154px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;border-radius:7px;background:linear-gradient(180deg,#1a2940,#31435b);border:1px solid #52647c;position:relative}
+.fighter-portrait-wrap:after{content:"";position:absolute;bottom:0;left:8%;right:8%;height:5px;background:var(--fighter-color);opacity:.8;box-shadow:0 0 14px var(--fighter-color)}
+.fighter-portrait{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;image-rendering:pixelated;filter:drop-shadow(0 4px 3px #0008)}
+.character-card strong{font-size:12px;line-height:1.25;min-height:30px;display:flex;align-items:center;justify-content:center}
+.character-card small{min-height:42px;font-size:9px}
+.card-role{font-size:8px;font-weight:900;letter-spacing:1.1px;color:#8296b2}
+.character-detail{display:grid;grid-template-columns:132px 1fr;gap:14px;padding:14px;background:#19283d;border:1px solid #435773;border-radius:10px;min-width:0}
+.detail-art{min-height:100%;display:flex;align-items:stretch}
+.detail-art .fighter-portrait-wrap{height:100%;min-height:250px}
+.detail-copy h3{font:900 27px 'Barlow Condensed',Impact,sans-serif;color:#ffd166;margin:6px 0}
+.detail-copy>p{color:#aebbd0;font-size:11px;line-height:1.5;margin:0 0 14px}
+.detail-stats{display:grid;gap:9px}
+.stat-row{display:grid;grid-template-columns:54px 1fr 28px;align-items:center;gap:7px;font-size:8px;font-weight:900;letter-spacing:.5px;color:#aebbd0}
+.stat-row b{text-align:right;color:#f8fafc;font-size:9px}
+.stat-track{height:7px;background:#0b1424;border-radius:10px;overflow:hidden}
+.stat-track i{display:block;height:100%;border-radius:10px}
+.special-description{display:flex;flex-direction:column;gap:4px;margin-top:14px;padding:9px;background:#302b23;border:1px solid #72582d;border-radius:7px}
+.special-description strong{font-size:8px;letter-spacing:1.2px;color:#d6a94e}
+.special-description span{font-size:12px;font-weight:800;color:#fff1c7}
+.opponent-page .page-heading{margin-bottom:18px}
+.versus-preview{display:grid;grid-template-columns:1fr 70px 1fr;align-items:center;gap:12px;max-width:600px;margin:0 auto 18px;padding:14px;background:#19283d;border:1px solid #435773;border-radius:12px}
+.versus-side{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}
+.versus-side>span{font-size:9px;font-weight:900;letter-spacing:2px;color:#f4b942}
+.versus-side .fighter-portrait-wrap{width:100%;max-width:145px;height:130px}
+.versus-side strong{font:800 17px 'Barlow Condensed',Impact,sans-serif;text-align:center}
+.versus-mark{font:900 38px 'Barlow Condensed',Impact,sans-serif;color:#ffd166;text-shadow:3px 3px #713f12;text-align:center}
+.opponent-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:14px 0 22px}
+.mode-button{padding:12px 18px;border:1px solid #536680;border-radius:7px;background:#253750;color:#eaf0f8;font-weight:900;font-size:11px;letter-spacing:.7px;cursor:pointer;transition:.18s}
+.mode-button:hover{transform:translateY(-2px);border-color:#ffd166}
+.mode-button.active{background:#4a3c20;border-color:#ffd166;color:#ffe4a0;box-shadow:0 0 0 2px #ffd16625}
+.opponent-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}
+.opponent-heading h3{font:800 21px 'Barlow Condensed',Impact,sans-serif;margin:0;color:#f8fafc}
+.opponent-heading span{font-size:10px;color:#93a4bb}
+.opponent-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+.opponent-list .character-card{min-height:230px}
+.selection-bottom p{font-size:12px}
+.selection-bottom strong{color:#ffd166}
+@media(max-width:900px){.character-select-layout{grid-template-columns:1fr}.character-detail{grid-template-columns:150px 1fr}.detail-art .fighter-portrait-wrap{min-height:230px}.opponent-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.character-list{grid-template-columns:repeat(2,minmax(0,1fr))}.character-card{min-height:235px}.fighter-portrait-wrap{height:145px}.character-detail{grid-template-columns:105px 1fr;padding:10px;gap:10px}.detail-art .fighter-portrait-wrap{min-height:220px}.detail-copy h3{font-size:22px}.versus-preview{grid-template-columns:1fr 42px 1fr;padding:10px;gap:5px}.versus-side .fighter-portrait-wrap{height:105px}.versus-mark{font-size:29px}.opponent-heading{align-items:flex-start;flex-direction:column}.opponent-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Phase 8.4 — story intro and complete winner/loser epilogues */
+.story-screen{background:linear-gradient(145deg,#1e2b41,#0f1828);border:1px solid #53647d;border-radius:16px;padding:34px 5%;box-shadow:0 22px 70px #0005;text-align:center;overflow:hidden;position:relative}
+.story-screen h2{font:900 clamp(36px,6vw,58px)/1 'Barlow Condensed',Impact,sans-serif;color:#ffd166;margin:12px 0 24px}
+.story-versus-row{display:grid;grid-template-columns:1fr 70px 1fr;align-items:center;gap:16px;max-width:760px;margin:0 auto}
+.story-person{background:#19283d;border:1px solid #435773;border-radius:12px;padding:16px;min-width:0}
+.story-person .fighter-portrait-wrap{height:190px;max-width:220px;margin:auto}
+.story-person strong{display:block;color:#ffd166;font:800 22px 'Barlow Condensed';margin:10px 0}
+.story-person p{color:#e2e8f0;font-size:13px;line-height:1.55;min-height:42px}
+.story-vs{font:900 42px 'Barlow Condensed';color:#ffd166;text-shadow:3px 3px #713f12}
+.story-setup{max-width:700px;margin:22px auto;padding:16px 20px;background:#302b23;border:1px solid #72582d;border-radius:9px;color:#f6e7c7;line-height:1.7}
+.story-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:20px}
+.story-ending-overlay{padding:28px 7%;overflow-y:auto}
+.story-ending-overlay .ending-story{max-width:650px;padding:14px 18px;border:1px solid #72582d;background:#302b23;border-radius:9px;color:#ffe9b6;line-height:1.65}
+.story-ending-overlay .ending-reaction{max-width:650px;color:#cbd5e1;font-style:italic;line-height:1.6}
+@media(max-width:600px){.story-screen{padding:25px 4%}.story-versus-row{grid-template-columns:1fr 36px 1fr;gap:6px}.story-person{padding:8px}.story-person .fighter-portrait-wrap{height:120px}.story-person p{font-size:10px}.story-vs{font-size:28px}}
+
+/* Phase 8.5 — arcade-style animated versus cinematic */
+.cinematic-intro{min-height:690px;padding:18px 4% 28px;background:#090f1b;isolation:isolate}
+.cinematic-topline{display:flex;justify-content:space-between;color:#8fa7c6;font:800 11px 'Barlow Condensed',Impact,sans-serif;letter-spacing:2px;position:relative;z-index:5}
+.cinematic-backdrop{position:absolute;inset:0;overflow:hidden;z-index:-1;background:radial-gradient(ellipse at 50% 42%,#344866 0%,#18263b 43%,#080e19 100%)}
+.cinematic-backdrop:before{content:"";position:absolute;inset:-30%;background:linear-gradient(110deg,transparent 38%,#8eb8ff13 48%,transparent 58%);animation:arenaSweep 5s ease-in-out infinite}
+.cinematic-backdrop i{position:absolute;top:-15%;width:24%;height:85%;background:linear-gradient(180deg,#8bb9ff20,transparent);filter:blur(18px);transform:rotate(18deg);animation:spotlightPulse 3.5s ease-in-out infinite alternate}
+.cinematic-backdrop i:nth-child(1){left:12%}.cinematic-backdrop i:nth-child(2){left:40%;animation-delay:.7s}.cinematic-backdrop i:nth-child(3){right:10%;animation-delay:1.4s}
+.cinematic-hall-sign{position:absolute;top:18%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#b8c9df45;font:900 clamp(20px,4vw,42px) 'Barlow Condensed',Impact,sans-serif;letter-spacing:8px}
+.cinematic-title{position:relative;z-index:3;margin:28px 0 0;text-align:center;text-shadow:0 4px 18px #000}
+.cinematic-title>span{color:#ffcb68;text-transform:uppercase;letter-spacing:3px;font-size:12px;font-weight:900}
+.cinematic-title h2{font-size:clamp(36px,6vw,64px);margin:8px 0 0;letter-spacing:1px;animation:titleSlam .75s cubic-bezier(.2,.9,.25,1.2) both}
+.cinematic-stage{height:330px;max-width:900px;margin:0 auto;position:relative;display:flex;align-items:flex-end;justify-content:space-between;padding:0 8%;perspective:900px}
+.cinematic-floor{position:absolute;bottom:0;left:0;right:0;height:68px;background:linear-gradient(180deg,#53647b35,#090d15);border-top:2px solid #91a7c633;transform:perspective(350px) rotateX(8deg);box-shadow:0 -18px 45px #0008}
+.cinematic-floor:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 75px,#a9bdd414 76px 78px)}
+.cinematic-fighter{width:34%;max-width:250px;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;transform-origin:bottom center}
+.cinematic-fighter .fighter-portrait-wrap{width:100%;height:245px;max-width:230px;background:transparent;border:0;box-shadow:none;overflow:visible;filter:drop-shadow(0 16px 9px #0009)}
+.cinematic-fighter .fighter-portrait{object-fit:contain;image-rendering:pixelated}
+.cinematic-fighter strong{font:900 24px 'Barlow Condensed',Impact,sans-serif;color:#fff;text-shadow:0 3px #000;margin-top:-4px}
+.cinematic-fighter small{font-size:9px;font-weight:900;letter-spacing:3px;color:#ffd166;margin-top:2px}
+.cinematic-player{animation:playerEntrance 1.15s cubic-bezier(.2,.8,.2,1) both, fighterIdle 2.8s 1.2s ease-in-out infinite}
+.cinematic-rival{animation:rivalEntrance 1.15s cubic-bezier(.2,.8,.2,1) both, fighterIdle 2.8s 1.2s ease-in-out infinite reverse}
+.cinematic-player .fighter-portrait{transform:scaleX(-1)}
+.cinematic-impact{position:absolute;z-index:4;left:50%;bottom:118px;transform:translateX(-50%) scale(.2) rotate(-18deg);font:1000 clamp(50px,9vw,100px)/1 'Barlow Condensed',Impact,sans-serif;color:#ffe07a;text-shadow:5px 5px #9b321e,-2px -2px #fff;opacity:0;animation:versusImpact .55s 1.12s cubic-bezier(.1,1.4,.3,1) forwards}
+.cinematic-flash{position:absolute;z-index:3;inset:12% 25% 12%;background:#fff;opacity:0;pointer-events:none;animation:impactFlash .45s 1.12s ease-out}
+.cinematic-dialogue{position:absolute;bottom:100%;width:230px;max-width:38vw;padding:11px 13px;background:#f4e9cf;color:#182334;border:3px solid #182334;border-radius:8px;font-size:12px;font-weight:800;line-height:1.4;box-shadow:4px 5px #0008;opacity:0}
+.dialogue-player{left:-25%;animation:dialoguePop .35s 1.35s ease-out forwards}
+.dialogue-rival{right:-25%;animation:dialoguePop .35s 2.05s ease-out forwards}
+.cinematic-narration{max-width:680px;margin:4px auto 0;padding:12px 20px;background:#101b2bd9;border:1px solid #536780;border-left:4px solid #ffd166;text-align:left;position:relative;z-index:3;animation:narrationRise .6s .5s both}
+.cinematic-narration span{color:#ffd166;font-size:9px;font-weight:900;letter-spacing:3px}
+.cinematic-narration p{margin:5px 0 0;color:#e3eaf4;font-size:13px;line-height:1.55}
+.cinematic-intro .story-actions{position:relative;z-index:4}
+.cinematic-intro .story-actions .primary-button{animation:buttonGlow 2s 2.5s infinite}
+@keyframes arenaSweep{0%,100%{transform:translateX(-25%)}50%{transform:translateX(25%)}}
+@keyframes spotlightPulse{from{opacity:.3}to{opacity:.9}}
+@keyframes titleSlam{from{opacity:0;transform:translateY(-35px) scale(1.25);filter:blur(7px)}to{opacity:1;transform:none;filter:none}}
+@keyframes playerEntrance{from{opacity:0;transform:translateX(-260px) scale(.72)}65%{opacity:1;transform:translateX(22px) scale(1.04)}to{transform:translateX(0) scale(1)}}
+@keyframes rivalEntrance{from{opacity:0;transform:translateX(260px) scale(.72)}65%{opacity:1;transform:translateX(-22px) scale(1.04)}to{transform:translateX(0) scale(1)}}
+@keyframes fighterIdle{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@keyframes versusImpact{0%{opacity:0;transform:translateX(-50%) scale(2.2) rotate(18deg)}65%{opacity:1;transform:translateX(-50%) scale(.85) rotate(-7deg)}100%{opacity:1;transform:translateX(-50%) scale(1) rotate(-8deg)}}
+@keyframes impactFlash{0%{opacity:0}20%{opacity:.85}100%{opacity:0}}
+@keyframes dialoguePop{from{opacity:0;transform:translateY(12px) scale(.8)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes narrationRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes buttonGlow{0%,100%{box-shadow:0 0 0 #ffd16600}50%{box-shadow:0 0 22px #ffd16655}}
+@media(max-width:650px){.cinematic-intro{min-height:600px;padding:16px 3%}.cinematic-stage{height:270px;padding:0 2%}.cinematic-fighter{width:39%}.cinematic-fighter .fighter-portrait-wrap{height:190px}.cinematic-dialogue{width:165px;padding:8px;font-size:10px}.dialogue-player{left:-8%}.dialogue-rival{right:-8%}.cinematic-hall-sign{letter-spacing:3px}.cinematic-narration{padding:10px 12px}}
+
+/* Phase 8.6 — timed hybrid motion-comic cutscene sequence */
+.cutscene-sequence{position:relative;max-width:1040px;margin:0 auto;overflow:hidden;isolation:isolate}
+.cutscene-sequence:before{content:"";position:absolute;z-index:-1;inset:8% -10% 4%;background:linear-gradient(105deg,#09111d 0%,#263a55 48%,#0a111e 100%);opacity:.8;animation:cutsceneCamera 20s linear both}
+.cutscene-shot-label{margin:12px auto 0;color:#ffd166;font:900 11px 'Barlow Condensed',Impact,sans-serif;letter-spacing:4px;animation:subtitleIn .5s both}
+.cutscene-sequence .cinematic-stage{animation:stagePush 20s ease-in-out both}
+.cutscene-sequence .cinematic-player{animation:playerEntrance 1.1s cubic-bezier(.2,.8,.2,1) both, fighterIdle 2.8s 1.2s ease-in-out infinite}
+.cutscene-sequence .cinematic-rival{animation:rivalEntrance 1.1s cubic-bezier(.2,.8,.2,1) both, fighterIdle 2.8s 1.2s ease-in-out infinite reverse}
+.cutscene-sequence .cinematic-dialogue{animation:none;opacity:0;transition:opacity .25s,transform .25s}
+.cutscene-sequence.beat-1 .dialogue-player,.cutscene-sequence.beat-2 .dialogue-rival,.cutscene-sequence.beat-4 .dialogue-player,.cutscene-sequence.beat-4 .dialogue-rival{opacity:1;transform:translateY(0)}
+.cutscene-sequence.beat-1 .cinematic-player{filter:drop-shadow(0 0 18px #ffd16699)}
+.cutscene-sequence.beat-2 .cinematic-rival{filter:drop-shadow(0 0 18px #ff575799)}
+.cutscene-sequence.beat-3 .cinematic-player{animation:cinematicStepForward .65s ease-out both,fighterIdle 2.8s .7s ease-in-out infinite}
+.cutscene-sequence.beat-3 .cinematic-rival{animation:cinematicStepBack .65s ease-out both,fighterIdle 2.8s .7s ease-in-out infinite reverse}
+.cutscene-sequence.beat-4 .cinematic-impact,.cutscene-sequence.beat-5 .cinematic-impact{opacity:1;animation:versusImpact .55s cubic-bezier(.1,1.4,.3,1) both}
+.cutscene-subtitle{max-width:720px;min-height:82px;margin:12px auto 0;padding:13px 20px;background:linear-gradient(90deg,#111c2eeF,#26344beF,#111c2eEf);border:1px solid #7185a1;border-bottom:3px solid #ffd166;text-align:left;box-shadow:0 12px 35px #0008;animation:subtitleIn .35s ease-out both;position:relative;z-index:4}
+.cutscene-subtitle span{color:#ffd166;font:900 10px 'Barlow Condensed',Impact,sans-serif;letter-spacing:3px}
+.cutscene-subtitle p{margin:6px 0 0;color:#fff;font-size:14px;line-height:1.5;font-weight:700}
+.cinematic-intro .story-actions{min-height:48px}
+@keyframes subtitleIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+@keyframes cinematicStepForward{from{transform:translateX(0)}to{transform:translateX(34px) scale(1.04)}}
+@keyframes cinematicStepBack{from{transform:translateX(0)}to{transform:translateX(-34px) scale(1.04)}}
+@keyframes cutsceneCamera{0%{transform:scale(1) translateX(0)}45%{transform:scale(1.08) translateX(-1%)}100%{transform:scale(1.14) translateX(1%)}}
+@keyframes stagePush{0%,100%{filter:brightness(.85)}45%{filter:brightness(1.12)}75%{filter:contrast(1.12)}}
+@media(max-width:650px){.cutscene-shot-label{font-size:9px;letter-spacing:2px}.cutscene-subtitle{padding:10px 12px;min-height:76px}.cutscene-subtitle p{font-size:12px}}
+.difficulty-options{display:flex;gap:8px;flex-wrap:wrap}.difficulty-options .mode-button{min-width:88px}.difficulty-setting{border-top:1px solid #35445a}.difficulty-options .mode-button.active{background:#4a3c20;border-color:#ffd166;color:#ffe4a0}
+
+/* Phase 8.9 — keep skip control above cinematic layers and clearly clickable */
+.cinematic-intro .story-actions{position:relative;z-index:20;pointer-events:auto}
+.cinematic-intro .story-actions button{position:relative;z-index:21;pointer-events:auto;cursor:pointer}
+.cutscene-sequence,.cutscene-sequence *{pointer-events:none}
+
+
+/* Phase 8.10 — Winner's happy story ending */
+.story-ending-screen{position:relative;isolation:isolate;overflow:hidden;min-height:720px;padding:22px clamp(16px,4vw,48px) 32px;border:1px solid #7c6943;border-radius:16px;background:radial-gradient(ellipse at 50% 12%,#5a4930 0%,#202b3d 43%,#0b1220 100%);box-shadow:0 22px 70px #0008;text-align:center}
+.story-ending-screen.ai-victory{background:radial-gradient(ellipse at 50% 12%,#4b3f68 0%,#202b3d 43%,#0b1220 100%)}
+.ending-topline{position:relative;z-index:2;display:flex;justify-content:space-between;color:#d7c49a;font-size:10px;font-weight:900;letter-spacing:2px}
+.ending-heading{position:relative;z-index:2;margin:32px auto 8px;max-width:850px}
+.ending-kicker,.ending-story-card>span{color:#ffd166;font-size:11px;font-weight:900;letter-spacing:3px}
+.ending-heading h1{margin:8px 0;color:#ffe29a;font:900 clamp(34px,6vw,64px)/.98 'Barlow Condensed',Impact,sans-serif;text-shadow:0 5px 0 #794b1c,0 12px 30px #0008;animation:endingPop .8s cubic-bezier(.2,.9,.25,1.2) both}
+.ending-heading p{color:#d4dce8;font-weight:900;letter-spacing:2px}
+.ending-winner-stage{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr);align-items:end;gap:16px;max-width:740px;margin:18px auto 12px}
+.ending-character{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;padding:15px 12px 12px;background:#101b2caa;border:1px solid #65758d;border-radius:13px;animation:endingRise .8s ease both}
+.loser-character{animation-delay:.16s;opacity:.88}
+.ending-character .fighter-portrait-wrap{height:190px;width:100%;max-width:210px;background:transparent;border:0;box-shadow:none;overflow:visible}
+.ending-character .fighter-portrait{object-fit:contain;filter:drop-shadow(0 12px 8px #0009);image-rendering:pixelated}
+.ending-character strong{color:#ffe09a;font:900 23px 'Barlow Condensed',Impact,sans-serif;margin-top:5px}
+.ending-character small{color:#b6c4d8;font-size:9px;font-weight:900;letter-spacing:2px;margin-top:4px}
+.winner-ribbon,.loser-ribbon{margin-bottom:8px;color:#ffd166;font-size:9px;font-weight:900;letter-spacing:1.6px}
+.loser-ribbon{color:#b7c6da}
+.ending-victory-mark{align-self:center;font-size:58px;filter:drop-shadow(0 8px 10px #0008);animation:trophyBounce 1.8s ease-in-out infinite}
+.ending-story-card{position:relative;z-index:2;max-width:760px;margin:18px auto 0;padding:20px 24px;background:#121e30eF;border:1px solid #806c42;border-radius:12px;box-shadow:0 12px 30px #0005}
+.ending-story-card>p{color:#f3e7cc;font-size:15px;line-height:1.75;margin:12px auto;max-width:680px}
+.ending-story-card blockquote{margin:8px 0;color:#ffd98a;font-style:italic;font-size:13px;line-height:1.6}
+.ending-final-note{position:relative;z-index:2;margin:20px auto 0;color:#a9bad1;font-size:10px;font-weight:900;letter-spacing:2px}
+.ending-actions{position:relative;z-index:3}
+.ending-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.ending-confetti i{position:absolute;top:-20px;left:calc(var(--n,1)*8%);width:8px;height:14px;background:#ffd166;transform:rotate(25deg);animation:confettiFall 5s linear infinite}
+.ending-confetti i:nth-child(2n){background:#7dd3fc;animation-delay:-1.4s;left:18%}.ending-confetti i:nth-child(3n){background:#fda4af;animation-delay:-2.2s;left:31%}.ending-confetti i:nth-child(4n){background:#86efac;animation-delay:-.8s;left:45%}.ending-confetti i:nth-child(5n){background:#c4b5fd;animation-delay:-3s;left:61%}.ending-confetti i:nth-child(6n){animation-delay:-1.8s;left:77%}.ending-confetti i:nth-child(7n){animation-delay:-2.6s;left:91%}
+@keyframes endingPop{from{opacity:0;transform:scale(.75) translateY(20px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes endingRise{from{opacity:0;transform:translateY(38px)}to{opacity:1;transform:translateY(0)}}
+@keyframes trophyBounce{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-12px) rotate(5deg)}}
+@keyframes confettiFall{0%{transform:translateY(-20px) rotate(0deg);opacity:0}10%{opacity:1}100%{transform:translateY(780px) rotate(540deg);opacity:0}}
+@media(max-width:600px){.story-ending-screen{min-height:0;padding:18px 12px 24px}.ending-winner-stage{grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);gap:6px}.ending-character{padding:10px 5px}.ending-character .fighter-portrait-wrap{height:125px}.ending-character strong{font-size:16px}.ending-victory-mark{font-size:30px}.ending-story-card{padding:15px 12px}.ending-story-card>p{font-size:13px}.ending-topline{font-size:8px;letter-spacing:1px}.ending-actions{flex-direction:column}.ending-actions .action-button{width:100%}}
+
+/* Phase 8.11: keyboard hand-layout selector */
+.control-layout-setting .difficulty-options{max-width:430px;justify-content:flex-end}
+.control-layout-setting .mode-button{white-space:nowrap}
+@media(max-width:760px){.control-layout-setting .difficulty-options{width:100%;max-width:none;justify-content:stretch}.control-layout-setting .mode-button{flex:1;min-width:0;padding:11px 8px;font-size:10px}}
+
+
+/* Phase 8.12 — player defeat / sad ending */
+.story-ending-screen.player-defeat{background:radial-gradient(ellipse at 50% 10%,#3a2630 0%,#1c2433 48%,#090e19 100%);border-color:#754653}
+.player-defeat .ending-kicker{color:#fda4af}
+.player-defeat .ending-heading h1{color:#fecdd3;text-shadow:0 5px 0 #6b2737,0 12px 30px #0009;letter-spacing:5px}
+.player-defeat .ending-character{background:#111827dd;border-color:#596579}
+.player-defeat .loser-character{filter:grayscale(.45);opacity:.72}
+.player-defeat .ending-victory-mark{filter:grayscale(.35);animation:none}
+.player-defeat .ending-story-card{border-color:#754653;background:#171923f2}
+.player-defeat .ending-story-card>span{color:#fda4af}
+.player-defeat .ending-story-card>p{color:#e5d5dc}
+.player-defeat .ending-story-card blockquote{color:#f3b8c4}
+.player-defeat .ending-final-note{color:#fda4af}

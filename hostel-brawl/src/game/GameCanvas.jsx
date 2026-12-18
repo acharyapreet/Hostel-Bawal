@@ -13,17 +13,23 @@ import {
 import { unlockAudio, playSfx, startMusic } from "./audio";
 import { createWeaponManager, updateWeapons, drawWeapons } from "./weapons";
 
-export default function GameCanvas({ characterId, onMatchEnd }) {
+export default function GameCanvas({ characterId, botCharacterId, onMatchEnd, difficulty = "medium" }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
     const playerCharacter = CHARACTERS[characterId];
-    const botCharacter = characterId === "golu" ? CHARACTERS.chhotu : CHARACTERS.golu;
+    const botCharacter = CHARACTERS[botCharacterId] || CHARACTERS.chhotu;
     const player = createFighter(playerCharacter, 220, 1);
     const bot = createFighter(botCharacter, 690, -1);
     const input = new InputController();
+    let paused = false;
+    const handlePause = (event) => {
+      if (event.key === "Escape" && !event.repeat) { event.preventDefault(); paused = !paused; input.keys.clear(); }
+      else if (event.key === "Enter" && paused) { event.preventDefault(); paused = false; }
+    };
+    window.addEventListener("keydown", handlePause);
     const presentation = createPresentation();
 
     let playerWins = 0, botWins = 0, roundNumber = 1;
@@ -89,10 +95,10 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
 
     function detectSounds() {
       if (player.attackTimer > 0 && previous.playerAttack <= 0) {
-        playSfx(player.attackType === "heavy" ? "heavy" : "attack");
+        playSfx("attack");
       }
       if (bot.attackTimer > 0 && previous.botAttack <= 0) {
-        playSfx(bot.attackType === "heavy" ? "heavy" : "attack");
+        playSfx("attack");
       }
       if (player.impactTimer > 0 && previous.playerImpact <= 0) playSfx(player.isBlocking ? "block" : "hit");
       if (bot.impactTimer > 0 && previous.botImpact <= 0) playSfx(bot.isBlocking ? "block" : "hit");
@@ -129,7 +135,7 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
       const deltaTime = Math.min((currentTime - previousTime) / 1000, 0.032);
       previousTime = currentTime;
 
-      if (!roundOver && !matchOver) {
+      if (!paused && !roundOver && !matchOver) {
         if (wardenActive) {
           wardenTimer -= deltaTime;
           wardenX += 260 * deltaTime;
@@ -143,8 +149,8 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
             wardenX = -100;
           } else {
             updatePlayer(player, input, deltaTime);
-            updateBot(bot, player, deltaTime);
-            updateCombat(player, bot, input, deltaTime, weaponManager);
+            updateBot(bot, player, deltaTime, pickupManager.active, weaponManager.active, difficulty);
+            updateCombat(player, bot, input, deltaTime, weaponManager, difficulty);
             updatePickups(pickupManager, player, bot, deltaTime);
             updateWeapons(weaponManager, player, bot, deltaTime);
           }
@@ -159,11 +165,12 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
             else finishRound("DRAW");
           }
         }
-      } else if (roundOver && !matchOver) {
+      } else if (!paused && roundOver && !matchOver) {
         roundOverElapsed += deltaTime;
         if (roundOverElapsed >= 2.5) resetRound();
       }
 
+      if (input.endFrame) input.endFrame();
       const renderStatus = {
         playerWins, botWins, roundNumber, roundOver, matchOver,
         roundWinner, timeRemaining, wardenActive, wardenX,
@@ -188,6 +195,16 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
       renderGame(ctx, player, bot, renderStatus, pickupManager);
       drawWeapons(ctx, weaponManager, player, bot);
       drawPresentationOverlay(ctx, presentation);
+      if (paused) {
+        ctx.fillStyle = "rgba(7, 12, 22, 0.78)";
+        ctx.fillRect(0, 0, GAME_CONFIG.WIDTH, GAME_CONFIG.HEIGHT);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe08a"; ctx.font = "bold 38px monospace";
+        ctx.fillText("PAUSED", GAME_CONFIG.WIDTH / 2, GAME_CONFIG.HEIGHT / 2 - 8);
+        ctx.fillStyle = "#ffffff"; ctx.font = "16px monospace";
+        ctx.fillText("PRESS ENTER TO RESUME  ·  ESC TO TOGGLE", GAME_CONFIG.WIDTH / 2, GAME_CONFIG.HEIGHT / 2 + 30);
+        ctx.textAlign = "left";
+      }
       ctx.restore();
       animationId = requestAnimationFrame(gameLoop);
     }
@@ -197,9 +214,10 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
       cancelAnimationFrame(animationId);
       input.destroy();
       window.removeEventListener("keydown", handleAudioGesture);
+      window.removeEventListener("keydown", handlePause);
       canvas.removeEventListener("pointerdown", handleAudioGesture);
     };
-  }, [characterId, onMatchEnd]);
+  }, [characterId, botCharacterId, onMatchEnd, difficulty]);
 
   return <canvas ref={canvasRef} width={GAME_CONFIG.WIDTH} height={GAME_CONFIG.HEIGHT} className="game-canvas" />;
 }

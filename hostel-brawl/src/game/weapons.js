@@ -67,6 +67,7 @@ export function updateWeapons(manager, player, bot, deltaTime) {
       target.hp = Math.max(0, target.hp - damage);
       target.hitFlash = 0.15;
       target.hitReactionTimer = blocked ? 0.08 : 0.2;
+      target.knockbackTimer = blocked ? 0.07 : 0.16;
       target.hitDirection = p.owner.facing;
       target.impactTimer = 0.18;
       target.vx = p.owner.facing * (blocked ? 65 : 180);
@@ -78,6 +79,15 @@ export function updateWeapons(manager, player, bot, deltaTime) {
       manager.projectiles.splice(i, 1);
     }
   }
+}
+
+export function interactWeapon(manager, fighter) {
+  if (!manager?.active) return false;
+  const center = fighter.x + fighter.width / 2;
+  if (Math.abs(center - manager.active.x) > 76 || !fighter.onGround) return false;
+  giveWeapon(fighter, manager.active.id, manager);
+  manager.active = null;
+  return true;
 }
 
 export function throwChappal(manager, fighter, target) {
