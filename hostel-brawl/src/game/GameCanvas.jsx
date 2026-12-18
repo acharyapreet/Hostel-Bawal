@@ -11,6 +11,7 @@ import {
   beginCamera, createPresentation, drawPresentationOverlay, updatePresentation,
 } from "./presentation";
 import { unlockAudio, playSfx, startMusic } from "./audio";
+import { createWeaponManager, updateWeapons, drawWeapons } from "./weapons";
 
 export default function GameCanvas({ characterId, onMatchEnd }) {
   const canvasRef = useRef(null);
@@ -34,12 +35,13 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
     let wardenTriggerTime = 12 + Math.random() * 10;
     let animationId, previousTime = 0;
     const pickupManager = createPickupManager();
+    const weaponManager = createWeaponManager();
 
     const previous = {
       playerAttack: 0, botAttack: 0, playerImpact: 0, botImpact: 0,
       playerSpecial: 0, botSpecial: 0, playerRapid: 0, playerShield: 0,
       playerGrounded: true, botGrounded: true, warden: false,
-      pickupMessage: "", roundOver: false, matchOver: false,
+      pickupMessage: "", weaponMessage: "", roundOver: false, matchOver: false,
     };
 
     function handleAudioGesture() {
@@ -72,6 +74,7 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
       wardenTimer = 0;
       wardenTriggerTime = 12 + Math.random() * 10;
       Object.assign(pickupManager, createPickupManager());
+      Object.assign(weaponManager, createWeaponManager());
       Object.assign(presentation, createPresentation());
       previous.playerAttack = previous.botAttack = 0;
       previous.playerImpact = previous.botImpact = 0;
@@ -80,6 +83,7 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
       previous.playerGrounded = previous.botGrounded = true;
       previous.warden = false;
       previous.pickupMessage = "";
+      previous.weaponMessage = "";
       roundNumber++;
     }
 
@@ -100,6 +104,7 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
       if (player.onGround && !previous.playerGrounded) playSfx("land");
       if (bot.onGround && !previous.botGrounded) playSfx("land");
       if (pickupManager.message && pickupManager.message !== previous.pickupMessage) playSfx("pickup");
+      if (weaponManager.message && weaponManager.message !== previous.weaponMessage) playSfx("pickup");
       if (wardenActive && !previous.warden) playSfx("warden");
       if (roundOver && !previous.roundOver) playSfx(matchOver ? (roundWinner === "PLAYER" ? "victory" : "defeat") : "round");
       previous.playerAttack = player.attackTimer;
@@ -114,6 +119,7 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
       previous.botGrounded = bot.onGround;
       previous.warden = wardenActive;
       previous.pickupMessage = pickupManager.message;
+      previous.weaponMessage = weaponManager.message;
       previous.roundOver = roundOver;
       previous.matchOver = matchOver;
     }
@@ -138,8 +144,9 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
           } else {
             updatePlayer(player, input, deltaTime);
             updateBot(bot, player, deltaTime);
-            updateCombat(player, bot, input, deltaTime);
+            updateCombat(player, bot, input, deltaTime, weaponManager);
             updatePickups(pickupManager, player, bot, deltaTime);
+            updateWeapons(weaponManager, player, bot, deltaTime);
           }
           if (player.hp <= 0 || bot.hp <= 0) {
             if (player.hp > 0) finishRound("PLAYER");
@@ -179,6 +186,7 @@ export default function GameCanvas({ characterId, onMatchEnd }) {
 
       beginCamera(ctx, presentation);
       renderGame(ctx, player, bot, renderStatus, pickupManager);
+      drawWeapons(ctx, weaponManager, player, bot);
       drawPresentationOverlay(ctx, presentation);
       ctx.restore();
       animationId = requestAnimationFrame(gameLoop);

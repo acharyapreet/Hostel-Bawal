@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { CHARACTER_LIST } from "./game/characters";
 import GameCanvas from "./game/GameCanvas";
-import { getAudioSettings, setMuted, setVolume, setMusicEnabled, unlockAudio } from "./game/audio";
+import { getAudioSettings, setMuted, setVolume, unlockAudio } from "./game/audio";
 
 export default function App() {
   const [selected, setSelected] = useState("golu");
@@ -12,7 +12,6 @@ export default function App() {
   useEffect(() => {
     setMuted(audio.muted);
     setVolume(audio.volume);
-    setMusicEnabled(audio.musicEnabled);
   }, [audio]);
 
   const character = CHARACTER_LIST.find((c) => c.id === selected);
@@ -78,19 +77,15 @@ export default function App() {
         <div className="controls">
           <span><kbd>A</kbd>/<kbd>D</kbd> Move</span><span><kbd>W</kbd> Jump</span>
           <span><kbd>J</kbd> Normal</span><span><kbd>K</kbd> Heavy</span>
-          <span><kbd>L</kbd> Block</span><span><kbd>U</kbd> Special</span>
+          <span><kbd>L</kbd> Block</span><span><kbd>U</kbd> Special</span><span><kbd>I</kbd> Throw Chappal</span>
         </div>
       </section>
 
       <section className="audio-panel">
         <div><h3>Audio Settings</h3><p>Retro arcade sound effects and original chiptune loop</p></div>
         <div className="audio-actions">
-          <button className="audio-button" onClick={() => changeAudio({ muted: !audio.muted })}>
-            {audio.muted ? "UNMUTE" : "MUTE"}
-          </button>
-          <button className={`audio-button ${audio.musicEnabled ? "active" : ""}`}
-            onClick={() => changeAudio({ musicEnabled: !audio.musicEnabled })}>
-            MUSIC {audio.musicEnabled ? "ON" : "OFF"}
+          <button className={`audio-button ${!audio.muted ? "active" : ""}`} onClick={() => changeAudio({ muted: !audio.muted })}>
+            SOUND {audio.muted ? "OFF" : "ON"}
           </button>
           <label className="volume-control">VOLUME
             <input type="range" min="0" max="1" step="0.05" value={audio.volume}

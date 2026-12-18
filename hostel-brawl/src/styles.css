@@ -42,3 +42,5 @@ kbd { background:#334155; border:1px solid #64748b; border-radius:4px; padding:4
 .action-button.change { background:#2563eb; }
 footer { text-align:center; color:#94a3b8; font-size:12px; padding:12px; }
 @media(max-width:700px) { .character-list { grid-template-columns:repeat(2,minmax(0,1fr)); } .arena-heading { align-items:flex-start; } .controls { gap:12px; } .audio-panel { align-items:flex-start; flex-direction:column; } }
+
+.weapon-note { color:#f4d27a; text-align:center; font-size:12px; margin-top:10px; }
